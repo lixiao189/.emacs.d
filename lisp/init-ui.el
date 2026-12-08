@@ -1,0 +1,132 @@
+;;; init-ui.el --- Fonts, themes, tabs, and display modes -*- lexical-binding: t; -*-
+
+(defun my/setup-fonts (&optional frame)
+  "Set up the monospace and Chinese fonts for graphical FRAME."
+  (let ((frame (or frame (selected-frame))))
+    (when (display-graphic-p frame)
+      (with-selected-frame frame
+        (let* ((maple "Maple Mono NF CN")
+               (jetbrains "JetBrainsMono Nerd Font Mono")
+               (family (cond ((find-font (font-spec :family maple)) maple)
+                             ((find-font (font-spec :family jetbrains)) jetbrains))))
+          (when family
+            (setq nerd-icons-font-family family)
+            (dolist (face '(default fixed-pitch))
+              (set-face-attribute face frame :family family :height 140)))
+          (when (and (not (equal family maple))
+                     (find-font (font-spec :family "PingFang SC")))
+            (set-fontset-font t 'han (font-spec :family "PingFang SC") frame)))))))
+
+(use-package doom-themes
+  :if (or (locate-library "doom-themes") use-package-always-ensure)
+  :demand t
+  :config
+  (load-theme 'doom-tokyo-night t)
+  (doom-themes-visual-bell-config)
+  (custom-theme-set-faces 'doom-tokyo-night
+   '(tab-bar ((t (:background "#1a1b26" :foreground "#c0caf5"
+                  :box (:line-width (2 . 4) :color "#1a1b26")))) t)
+   '(tab-bar-tab ((t (:background "#292e42" :foreground "#c0caf5" :weight semi-bold
+                      :box (:line-width (6 . 4) :color "#292e42")))) t)
+   '(tab-bar-tab-inactive ((t (:background "#1a1b26" :foreground "#a9b1d6" :weight normal
+                               :box (:line-width (6 . 4) :color "#1a1b26")))) t)))
+
+(unless (memq 'doom-tokyo-night custom-enabled-themes)
+  (load-theme 'modus-vivendi-tinted t))
+
+(defvar nerd-icons-font-family "JetBrainsMono Nerd Font Mono")
+(my/setup-fonts)
+(add-hook 'after-make-frame-functions #'my/setup-fonts)
+
+(use-package nerd-icons
+  :if (or (locate-library "nerd-icons") use-package-always-ensure))
+
+(use-package doom-modeline
+  :if (or (locate-library "doom-modeline") use-package-always-ensure)
+  :hook (after-init . doom-modeline-mode)
+  :init
+  (setq doom-modeline-height 26
+        doom-modeline-bar-width 3
+        doom-modeline-icon t
+        doom-modeline-major-mode-icon t
+        doom-modeline-buffer-file-name-style 'truncate-upto-project
+        doom-modeline-modal t
+        doom-modeline-modal-icon t
+        doom-modeline-lsp t
+        doom-modeline-vcs-max-length 20
+        doom-modeline-env-version nil))
+
+(use-package tab-bar
+  :ensure nil
+  :hook ((after-init . tab-bar-mode)
+         (after-init . tab-bar-history-mode))
+  :init
+  (setq tab-bar-show t
+        tab-bar-tab-hints t
+        tab-bar-close-button-show nil
+        tab-bar-auto-width nil
+        tab-bar-format '(tab-bar-format-tabs tab-bar-separator))
+  :bind (("s-t" . tab-new)
+         ("s-w" . tab-close)
+         ("s-{" . tab-previous)
+         ("s-}" . tab-next)
+         ("s-1" . tab-bar-select-tab)
+         ("s-2" . tab-bar-select-tab)
+         ("s-3" . tab-bar-select-tab)
+         ("s-4" . tab-bar-select-tab)
+         ("s-5" . tab-bar-select-tab)
+         ("s-6" . tab-bar-select-tab)
+         ("s-7" . tab-bar-select-tab)
+         ("s-8" . tab-bar-select-tab)
+         ("s-9" . tab-bar-select-tab)))
+
+(defun my/setup-dashboard-for-clients ()
+  "Choose Dashboard for subsequent emacsclient sessions without files."
+  (when (locate-library "dashboard")
+    (setq initial-buffer-choice #'dashboard-open)))
+
+(use-package dashboard
+  :if (or (locate-library "dashboard") use-package-always-ensure)
+  :commands dashboard-open
+  :init
+  (setq dashboard-icon-type 'nerd-icons
+        dashboard-display-icons-p t
+        dashboard-set-heading-icons t
+        dashboard-set-file-icons t
+        dashboard-center-content t
+        dashboard-vertically-center-content t
+        dashboard-startup-banner 'logo
+        dashboard-banner-logo-title "Emacs 31 · Fast Native Dev Environment"
+        dashboard-projects-backend 'project-el
+        dashboard-items '((recents . 8) (projects . 6))
+        dashboard-footer-messages '("Meow Modal + Tree-sitter + Eglot · Press SPC ? for cheatsheet"))
+  (add-hook 'emacs-startup-hook #'my/setup-dashboard-for-clients 90))
+
+(use-package indent-bars
+  :if (or (locate-library "indent-bars") use-package-always-ensure)
+  :hook (prog-mode . indent-bars-mode)
+  :init
+  (setq indent-bars-treesit-support t
+        indent-bars-treesit-ignore-blank-lines-types '("module")
+        ;; The same buffer can be shown in both NS and TTY clients.
+        indent-bars-prefer-character (or (daemonp) (not (display-graphic-p)))
+        indent-bars-no-descend-lists t
+        indent-bars-width-frac 0.15
+        indent-bars-pad-frac 0.1
+        indent-bars-zigzag nil
+        indent-bars-color '(highlight :face-bg t :blend 0.22)
+        indent-bars-color-by-depth nil))
+
+(setq-default display-line-numbers-type 'relative
+              display-line-numbers-width-start t)
+(dolist (hook '(prog-mode-hook text-mode-hook conf-mode-hook))
+  (add-hook hook #'display-line-numbers-mode))
+(dolist (hook '(prog-mode-hook text-mode-hook))
+  (add-hook hook #'hl-line-mode))
+
+(use-package rainbow-delimiters
+  :if (or (locate-library "rainbow-delimiters") use-package-always-ensure)
+  :hook (prog-mode . rainbow-delimiters-mode))
+
+(provide 'init-ui)
+;;; init-ui.el ends here

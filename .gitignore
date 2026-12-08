@@ -1,0 +1,56 @@
+# Installed packages, generated state, and native grammar libraries
+/elpa/
+/var/
+/tree-sitter/
+/eln-cache/
+/straight/
+/quelpa/
+/.cache/
+/package-quickstart.el
+
+# Local settings
+/custom.el
+/.vscode/
+/.dir-locals-2.el
+
+# Emacs persistence and caches
+/auto-save-list/
+/auto-save/
+/transient/
+/tramp
+/places
+/history
+/savehist.el
+/recentf
+/recentf.eld
+/recentf-save.el
+/url/
+/network-security.data
+/bookmarks
+/eshell/history
+/eshell/lastdir
+/eshell/lastdir-ring
+/projectile-bookmarks.eld
+/projectile.cache
+/projects
+/session.*
+/server/
+/desktop
+/.emacs.desktop
+/.emacs.desktop.lock
+/.org-id-locations
+/org-clock-save.el
+/image-dired/
+/games/
+/tls/
+
+# Compiled files, editor backups, and platform metadata
+*.elc
+*.eln
+*.dylib
+*.so
+*.dll
+*~
+\#*\#
+.\#*
+.DS_Store
