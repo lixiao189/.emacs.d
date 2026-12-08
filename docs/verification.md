@@ -70,3 +70,30 @@ env -u EMACS_BOOTSTRAP emacs -nw --init-directory "$PWD" --eval \
 - 在 Go 缓冲区保存文件，确认 Apheleia 走缓冲区局部 `before-save-hook` 且只写盘一次。
 - 在 Rust workspace 成员中格式化，确认 `rustfmt` 使用离线 Cargo metadata 解析出的 edition。
 - 绑定变更后按 [`keybindings.md`](keybindings.md) 抽查 `Cmd` 键、`Cmd+K` 前缀与 Cmd+鼠标左键跳转。
+- 字体或图标变更后，先在图形会话中确认正文字体命中系统自带字体：`(font-get (find-font (font-spec :family "SF Mono")) :family)` 与 `Menlo` 至少一项非 nil，`(find-font (font-spec :family "PingFang SC"))` 非 nil，且 `(face-attribute 'default :family)` 等于命中的编程字体。
+- 确认图标完整显示：图标码位的 `string-pixel-width` 应等于图标字体的 1 em 步进宽度，而不是编程字体的 0.6 em。下面的检查在图形会话中应输出 `t`。
+
+  ```elisp
+  (let* ((fr (selected-frame))
+         (icon (string-pixel-width (propertize (string #xe61d) 'face 'default)))
+         (char (string-pixel-width (propertize "a" 'face 'default))))
+    (and (display-graphic-p fr) (> icon char)))
+  ```
+
+  再确认 `nerd-icons-font-family` 指向已安装的图标字体，且 Treemacs 目录图标与 `doom-modeline` 主模式图标均无右侧裁切。
+- 自动补装逻辑不得影响常规启动。图标字体已安装时 `my/ensure-nerd-icon-font` 不下载字体、不加载 `nerd-icons`，`my/nerd-font-install-attempted` 保持 nil（`nerd-icons` 最终是否加载由 `doom-modeline` 等图标使用者决定，不属于延迟列表）。下面前两条在 `emacs -Q --batch` 中加载 `lisp/init-ui.el` 后执行，均为期望值。
+
+  ```elisp
+  (require 'cl-lib)
+  (cl-letf (((symbol-function 'display-graphic-p) (lambda (&optional _) t))
+            ((symbol-function 'find-font) (lambda (&rest _) (font-spec :family "stub"))))
+    (my/ensure-nerd-icon-font))
+  ;; => my/nerd-font-install-attempted nil，(featurep 'nerd-icons) nil
+
+  (cl-letf (((symbol-function 'display-graphic-p) (lambda (&optional _) nil))
+            ((symbol-function 'find-font) (lambda (&rest _) nil)))
+    (my/ensure-nerd-icon-font))
+  ;; => TTY frame 不触发下载
+  ```
+
+  模拟缺失时另把 `nerd-icons-install-fonts` 替换为计数桩：`(my/ensure-nerd-icon-font)` 只计数一次，再调一次不再增加；把它替换为 `(lambda (&optional _) (error "offline"))` 时错误被 `condition-case` 吞掉而进入 `*Messages*` 的 `Nerd Font install skipped: offline`，`init-file-had-error` 保持 nil。

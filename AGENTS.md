@@ -23,6 +23,8 @@
 - 常规启动须离线可用。第三方包用 `locate-library` 或显式 bootstrap 条件防护，缺包时保留内置 `modus-vivendi-tinted` 与基本编辑能力。安装由 `M-x my/bootstrap-packages` 显式触发并刷新 quickstart，或在安装会话设置 `EMACS_BOOTSTRAP=1`，完成后运行 `M-x my/update-package-quickstart`。普通启动取消该环境变量。
 - 保持 `use-package-always-defer t`。新增包通过命令、绑定或实际使用场景的 hook 加载，避免把功能带入冷启动。保留必要的启动组件及其加载顺序。
 - 图标统一使用 `nerd-icons`，禁止引入 `all-the-icons`。GUI 的 `diff-hl` 使用左 fringe，`flymake` 使用右 fringe。TTY 的 `diff-hl` 使用 margin。
+- 图标码位必须由只含图标的 `Symbols Nerd Font Mono` 渲染，不能用编程字体。`my/setup-fonts` 通过前置 `my/nerd-icon-char-ranges`（仅含 `nerd-icons` 使用的私用区 PUA 码位，不拦截普通 Unicode 符号）的 fontset 映射实现，并同步 `nerd-icons-font-family`；编程字体保留给正文和中文字形，并在每个图形 frame（含 daemon 新建 frame）上重新应用。GUI 正文用系统自带 `SF Mono` / `Menlo`，`han` 用 `PingFang SC`，不引入需要额外安装的编程字体。
+- 图标字体缺失时仅允许 `my/ensure-nerd-icon-font` 补装：限交互式图形 frame、`locate-library` 命中 `nerd-icons`、字体已存在时不 `require`、单会话防重入标记，并用 `condition-case` 包住 `(require 'nerd-icons nil t)` 与 `(nerd-icons-install-fonts t)`，保证离线启动从不报错。
 - 按 `treesit-language-available-p` 检查每个模式的全部语法库，再写入 `treesit-enabled-modes`。保留缺库和超大缓冲区回退，以及 Markdown 双语法检查。
 - `vterm-mode` 用缓冲区局部 emulation map 将裸 `<escape>` 交给 `vterm-send-escape`，并关闭行号、`hl-line` 与 `show-paren` 装饰。
 - Go 启用 Apheleia 时，由缓冲区局部 `before-save-hook` 在内存中同步格式化并随正常保存单次写盘。保留对 `apheleia-format-after-save` 的移除，避免与保存 hook 竞争。Rust `rustfmt` 通过离线 Cargo metadata 读取 crate 的有效 edition，涵盖 workspace 继承。只有找不到父目录 `Cargo.toml` 时才使用 `2024`。

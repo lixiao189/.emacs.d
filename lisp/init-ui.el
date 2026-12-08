@@ -1,21 +1,96 @@
 ;;; init-ui.el --- Fonts, themes, tabs, and display modes -*- lexical-binding: t; -*-
 
+(require 'seq)
+
+;; The body font ships with macOS, so no extra cask is required.  Programming
+;; fonts keep a narrow advance for icons, and Emacs clips every glyph to its
+;; advance, so icon-only Nerd Fonts must render the icon codepoints instead.
+(defconst my/code-font-candidates
+  '("SF Mono" "Menlo")
+  "macOS system monospace families, best candidate first.
+
+Both ship with the system, so the body font has no package dependency.")
+
+(defconst my/chinese-font-family "PingFang SC"
+  "Chinese font family that completes the monospace body font.")
+
+(defconst my/nerd-icon-font-family "Symbols Nerd Font Mono"
+  "Icon-only Nerd Font family that `nerd-icons' installs and uses.
+
+A dedicated icon font keeps icon ink inside a full em advance.")
+
+(defvar nerd-icons-font-family my/nerd-icon-font-family)
+
+(declare-function nerd-icons-install-fonts "nerd-icons" (&optional pfx))
+
+(defconst my/nerd-icon-char-ranges
+  '((#xe000 . #xe00a)                      ; Pomicons
+    (#xe0a0 . #xe0a3) (#xe0b0 . #xe0d7)   ; Powerline
+    (#xe200 . #xe2a9)                     ; Font Awesome Extension
+    (#xe300 . #xe3e3)                     ; Weather
+    (#xe5fa . #xe6bb)                     ; Seti-UI + Custom
+    (#xe700 . #xe958)                     ; Devicons
+    (#xea60 . #xec84)                     ; Codicons
+    (#xed00 . #xf2ff)                     ; Font Awesome
+    (#xf300 . #xf385)                     ; Font Logos
+    (#xf400 . #xf533)                     ; Octicons (PUA)
+    (#xf500 . #xf8ff) (#xf0001 . #xf1af0)) ; Material Design Icons (PUA)
+  "Private Use Area ranges used by `nerd-icons'.")
+
+(defun my/code-font-family (&optional frame)
+  "Return the first installed body font family on FRAME."
+  (seq-find (lambda (family) (find-font (font-spec :family family) frame))
+            my/code-font-candidates))
+
+(defun my/apply-icon-fontset (frame family)
+  "Render Nerd Font icon codepoints on FRAME with icon-only FAMILY.
+
+The mapping is prepended to the fontset of FRAME, so it outranks the
+:family recorded in icon face specifications.  Icon faces built before a
+graphical frame existed therefore stay unclipped as well."
+  (dolist (range my/nerd-icon-char-ranges)
+    (set-fontset-font nil range (font-spec :family family) frame 'prepend)))
+
 (defun my/setup-fonts (&optional frame)
-  "Set up the monospace and Chinese fonts for graphical FRAME."
+  "Set up the monospace, icon, and Chinese fonts for graphical FRAME."
   (let ((frame (or frame (selected-frame))))
     (when (display-graphic-p frame)
       (with-selected-frame frame
-        (let* ((maple "Maple Mono NF CN")
-               (jetbrains "JetBrainsMono Nerd Font Mono")
-               (family (cond ((find-font (font-spec :family maple)) maple)
-                             ((find-font (font-spec :family jetbrains)) jetbrains))))
+        (let ((family (my/code-font-family frame)))
           (when family
-            (setq nerd-icons-font-family family)
             (dolist (face '(default fixed-pitch))
               (set-face-attribute face frame :family family :height 140)))
-          (when (and (not (equal family maple))
-                     (find-font (font-spec :family "PingFang SC")))
-            (set-fontset-font t 'han (font-spec :family "PingFang SC") frame)))))))
+          (when (find-font (font-spec :family my/nerd-icon-font-family) frame)
+            (setq nerd-icons-font-family my/nerd-icon-font-family)
+            (my/apply-icon-fontset frame my/nerd-icon-font-family))
+          (when (find-font (font-spec :family my/chinese-font-family) frame)
+            (set-fontset-font t 'han
+                              (font-spec :family my/chinese-font-family) frame)))))))
+
+(defvar my/nerd-font-install-attempted nil
+  "Non-nil once this session tried to install the icon fonts.")
+
+(defun my/ensure-nerd-icon-font (&optional frame)
+  "Install `Symbols Nerd Font Mono' on graphical FRAME when it is missing.
+
+The check runs only in an interactive graphical frame with `nerd-icons'
+installed.  `nerd-icons' is loaded only when the font is actually
+missing, so a complete setup keeps the package deferred.  The download
+is attempted at most once per session, and failures such as an offline
+network are reported and otherwise ignored."
+  (let ((frame (or frame (selected-frame))))
+    (when (and (not noninteractive)
+               (display-graphic-p frame)
+               (locate-library "nerd-icons")
+               (not my/nerd-font-install-attempted)
+               (not (find-font (font-spec :family my/nerd-icon-font-family) frame)))
+      (setq my/nerd-font-install-attempted t)
+      (condition-case err
+          (when (require 'nerd-icons nil t)
+            (nerd-icons-install-fonts t)
+            (my/setup-fonts frame))
+        (error
+         (message "Nerd Font install skipped: %s" (error-message-string err)))))))
 
 (use-package doom-themes
   :if (or (locate-library "doom-themes") use-package-always-ensure)
@@ -34,9 +109,10 @@
 (unless (memq 'doom-tokyo-night custom-enabled-themes)
   (load-theme 'modus-vivendi-tinted t))
 
-(defvar nerd-icons-font-family "JetBrainsMono Nerd Font Mono")
 (my/setup-fonts)
+(my/ensure-nerd-icon-font)
 (add-hook 'after-make-frame-functions #'my/setup-fonts)
+(add-hook 'after-make-frame-functions #'my/ensure-nerd-icon-font)
 
 (use-package nerd-icons
   :if (or (locate-library "nerd-icons") use-package-always-ensure))

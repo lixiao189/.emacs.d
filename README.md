@@ -9,7 +9,7 @@
 | `early-init.el` | 首帧默认值、GC、文件名处理器和包激活策略 |
 | `init.el` | 模块入口、`custom.el` 和启动计时 |
 | `lisp/init-core.el` | 包安装、quickstart、编辑服务和 macOS 修饰键 |
-| `lisp/init-ui.el` | 字体、主题、模式栏、标签栏和 Dashboard |
+| `lisp/init-ui.el` | 字体（`SF Mono` / `Menlo` 正文、`PingFang SC` 中文、图标字体映射与缺失补装）、主题、模式栏、标签栏和 Dashboard |
 | `lisp/init-editor.el` | VS Code 风格 Cmd 键位、`Cmd+K` 前缀、鼠标跳转定义、Which-Key 和 Repeat |
 | `lisp/init-completion.el` | Vertico、Consult、Embark、Corfu 和 Yasnippet |
 | `lisp/init-tools.el` | Vterm、Treemacs、Diff-hl、Magit 和 Project |
@@ -23,7 +23,7 @@
 
 ## 快速上手
 
-1. 安装运行时与依赖：`brew tap d12frosted/emacs-plus && brew install emacs-plus@31 ripgrep fd git cmake libtool`。检出到 `~/.emacs.d`，或先用 `emacs --init-directory "$PWD"` 试用。
+1. 安装运行时与依赖：`brew tap d12frosted/emacs-plus && brew install emacs-plus@31 ripgrep fd git cmake libtool`。检出到 `~/.emacs.d`，或先用 `emacs --init-directory "$PWD"` 试用。GUI 正文字体使用 macOS 自带的 `SF Mono` / `Menlo` 与 `PingFang SC`，无需额外字体包；图标字体 `Symbols Nerd Font Mono` 缺失时会在图形会话首次启动自动下载，也可用 `brew install --cask font-symbols-nerd-font` 预先安装。
 2. 首次启动可离线使用内置主题与基础编辑；准备安装时运行 `M-x my/bootstrap-packages`，完成后重启。
 3. 运行 `M-x my/treesit-install-all-grammars` 安装语法库，用 `M-x my/treesit-status` 查看 ABI 与各语法库状态。
 

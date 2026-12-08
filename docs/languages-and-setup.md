@@ -5,7 +5,8 @@
 ## 环境依赖
 
 - Homebrew tap `d12frosted/emacs-plus` 的 `emacs-plus@31`，目标版本 GNU Emacs 31.1，包含 `NATIVE_COMP`、`TREE_SITTER`、`MODULES` 和 `NS`。
-- GUI 首选字体 `Maple Mono NF CN`，字号 14 pt。缺失时尝试 `JetBrainsMono Nerd Font Mono`，中文字形可用 `PingFang SC` 补齐。两款等宽字体都缺失时沿用 Emacs 默认等宽字体。
+- GUI 正文字体使用 macOS 系统自带的 `SF Mono`，缺失时回退 `Menlo`，字号 14 pt，不依赖额外字体包。中文字符集 `han` 用系统自带的 `PingFang SC` 补齐，两款都缺失时沿用 Emacs 默认等宽字体与默认中文字形。
+- Nerd Font 图标统一使用只含图标的 `Symbols Nerd Font Mono` 渲染。该字体缺失时，交互式图形会话会在 `nerd-icons` 已安装的前提下自动调用 `nerd-icons-install-fonts` 下载到 `~/Library/Fonts`，详见常见问题“图标字体首次自动下载”；也可用 `brew install --cask font-symbols-nerd-font` 手动安装。正文编程字体不带图标字形，即使回退到自带图标字形的编程字体，其 0.6 em 步进宽度也会被 Emacs 用于裁切，所以图标必须由步进宽度为 1 em 的图标字体绘制。
 - `rg` 用于 Consult 内容搜索，`fd` 用于 `consult-fd`，`git` 用于版本控制与拉取语法源码。安装语法库需要 C/C++ 工具链，macOS 可用 Xcode Command Line Tools。`cmake`、`libtool` 用于 Vterm 模块构建。
 - LSP 和格式化工具按语言安装。C/C++ 使用 `clangd`、`clang-format`，Python 使用 `ty`、`ruff`，Go 使用 `gopls`、`goimports` 和 Go 工具链提供的 `gofmt`，Rust 使用 `rust-analyzer`、`rustfmt` 和 Cargo，运行 Clippy 还需 `clippy` 组件。
 
@@ -40,16 +41,18 @@ Apple M5、macOS、GNU Emacs 31.1，使用隔离配置目录和 `TERM=vt100` 的
 
 | 配置 | `emacs-init-time` | `startup-elapsed` | `gcs-done` |
 | --- | ---: | ---: | ---: |
-| 带包，第 1 次 | 0.241 | 0.400 | 2 |
-| 带包，第 2 次 | 0.234 | 0.388 | 2 |
-| 带包，第 3 次 | 0.233 | 0.388 | 2 |
-| 空 `elpa/`，禁止网络 | 0.180 | 0.220 | 1 |
+| 带包，第 1 次 | 0.234 | 0.449 | 2 |
+| 带包，第 2 次 | 0.242 | 0.407 | 2 |
+| 带包，第 3 次 | 0.254 | 0.424 | 2 |
+| 空 `elpa/`，禁止网络 | 0.189 | 0.241 | 1 |
 
-带包的三次空白启动均未载入 Eglot、Magit、Vterm、Treemacs、Dashboard、Consult、Corfu 和 Apheleia，延迟加载核查输出 `Deferred features loaded: nil`。空包测试验证了内置主题回退、Go 基础模式以及 `.gz` 和 TRAMP 文件名处理器。用 `*Messages*` 中的 `Emacs startup` 行查看本机数据。GUI、字体和首次编译成本会随环境变化。
+带包的三次空白启动均未载入 Eglot、Magit、Vterm、Treemacs、Dashboard、Consult、Corfu 和 Apheleia，延迟加载核查输出 `Deferred features loaded: nil`。空包测试验证了内置主题回退、Go 基础模式以及 `.gz` 和 TRAMP 文件名处理器。`nerd-icons` 由 `doom-modeline` 在 `after-init-hook` 载入，不属于上述延迟列表；图标字体已安装时 `my/ensure-nerd-icon-font` 不触发下载，`my/nerd-font-install-attempted` 保持 nil。用 `*Messages*` 中的 `Emacs startup` 行查看本机数据。GUI、字体和首次编译成本会随环境变化。
 
 ## 常见问题
 
-- **主题或插件快捷键不可用**。缺少 `doom-themes` 时使用 `modus-vivendi-tinted`。运行 `M-x my/bootstrap-packages`，等待安装完成后重启。图标显示为空框时检查 Nerd Font 是否已安装。
+- **主题或插件快捷键不可用**。缺少 `doom-themes` 时使用 `modus-vivendi-tinted`。运行 `M-x my/bootstrap-packages`，等待安装完成后重启。图标显示为空框时检查 Nerd Font 是否已安装，参见下两条。
+- **图标只显示左半边或被右侧裁切**。图标码位被映射到编程字体（0.6 em 步进宽度），字形墨迹超出步进宽度后由 Emacs 裁切。`my/setup-fonts` 会在每个图形 frame 上把 `my/nerd-icon-char-ranges`（私用区码位）前置映射到 `Symbols Nerd Font Mono`，并将 `nerd-icons-font-family` 指向该字体。用 `M-: (find-font (font-spec :family "Symbols Nerd Font Mono"))` 确认图标字体存在；缺失时会自动尝试补装或可手动安装。修改字体后重启，daemon 会话需要新 frame 才应用映射。
+- **图标字体首次自动下载**。图形会话启动时 `my/ensure-nerd-icon-font` 发现 `Symbols Nerd Font Mono` 缺失且 `nerd-icons` 已安装，会不询问地调用 `nerd-icons-install-fonts` 下载到 `~/Library/Fonts`，每个会话最多尝试一次。下载需要网络；离线或下载失败时只在 `*Messages*` 记录 `Nerd Font install skipped: ...` 并继续启动。字体已存在时该检查不加载 `nerd-icons`，下载成功后需要重启 Emacs 才能命中新字体；也可用 `brew install --cask font-symbols-nerd-font` 手动安装。
 - **文件进入传统模式或 `prog-mode`**。运行 `M-x my/treesit-status` 检查语法库。Markdown 同时需要 `markdown` 和 `markdown-inline`，否则使用 `text-mode`。超出 `treesit-max-buffer-size` 的缓冲区也会回退。Emacs 在适用的语法自动安装路径上采用询问策略。
 - **服务器或格式化器未启动**。在对应缓冲区用 `M-: (executable-find "工具名")` 检查 Emacs 的搜索路径。图形或 daemon 会话在 emacs-plus 未注入路径时可用 `exec-path-from-shell`。Eglot 连接可用 `M-x eglot` 检查。
 - **Vterm 首次打开提示编译**。准备好本机编译依赖后同意提示，或运行 `M-x vterm-module-compile`。Vterm 默认底部侧窗占约 30% 高度，裸 `<escape>` 会传给终端。
