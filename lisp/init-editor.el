@@ -340,7 +340,8 @@ A positive ARG moves the lines down and a negative ARG moves them up."
 (defun my/format-buffer ()
   "Format the buffer with Apheleia, Eglot, or plain indentation."
   (interactive)
-  (cond ((and (bound-and-true-p apheleia-mode)
+  (cond ((and (locate-library "apheleia")
+              (require 'apheleia nil t)
               (or (bound-and-true-p apheleia-formatter)
                   (assq major-mode apheleia-mode-alist)))
          (call-interactively #'apheleia-format-buffer))

@@ -42,7 +42,7 @@
 | `Cmd+D` | 选中光标处的符号或单词 |
 | `Cmd+\|` | 跳到匹配的括号 |
 | `Cmd+=`、`Cmd+-`、`Cmd+0` | 增大、缩小、重置缓冲区字号 |
-| `Escape` | minibuffer 中中止递归编辑，有选区时取消选区，否则 `keyboard-quit` |
+| `Escape` | 补全弹窗内关闭弹窗；minibuffer 中中止递归编辑，有选区时取消选区，否则 `keyboard-quit` |
 
 ## 搜索、替换与代码导航
 
@@ -57,6 +57,22 @@
 | `F12`、`Option+F12`、`Shift+F12` | 查找定义、在另一窗口查找定义、查找引用 |
 | `Cmd+F12` | Eglot 查找实现 |
 | `Ctrl+-`、`Ctrl+Shift+-` | 返回上一处跳转、前进到下一处跳转（`xref-go-back` / `xref-go-forward`） |
+
+## 代码补全
+
+`corfu-mode` 在 `prog-mode`、`shell-mode`、`eshell-mode` 和 `conf-mode` 缓冲区中启用；输入时自动弹窗（`corfu-auto-delay` 0.1 秒、`corfu-auto-prefix` 1；输入 `.` `:` `>` `/` 时立即弹窗，不受前缀长度限制）。首个候选默认选中，但不会预览插入：继续输入只缩小候选范围，只有 `TAB` 或 `RET` 才插入。LSP 候选经 Cape 包装为非独占，clangd 没有候选时回退到文件名、缓冲区单词与关键字；匹配不区分大小写（缓冲区局部 `completion-ignore-case`）。
+
+| 键 | 操作 |
+| --- | --- |
+| `Option+Esc` | 在 `corfu-mode` 生效的缓冲区手动触发补全（`completion-at-point`） |
+| `Option+Tab`、`Ctrl+Option+I` | 手动触发补全（`M-TAB` / `C-M-i` → `completion-at-point`）。弹窗打开时 `Option+Tab` 改为 `corfu-complete`：插入当前候选，没有选中候选时展开公共前缀 |
+| `TAB`、`RET` | 弹窗打开时插入当前候选（`corfu-insert`）；无候选时 `RET` 关闭弹窗 |
+| `↓`、`↑`、`C-n`、`C-p` | 切换候选（`corfu-next` / `corfu-previous`），选区循环到首尾 |
+| `Option+D` | 切换候选文档浮窗（`corfu-popupinfo-toggle`） |
+| `Option+N`、`Option+P` | 上滚、下滚候选文档浮窗（`corfu-popupinfo-scroll-up` / `corfu-popupinfo-scroll-down`） |
+| `Escape`、`C-g` | 关闭补全弹窗（`corfu-quit`） |
+
+弹窗之外 `TAB` 仍是 `indent-for-tab-command`：先缩进当前行，已经缩进到位时再触发补全（`tab-always-indent` 为 `complete`）；在 yasnippet 片段占位符内 `TAB` 跳到下一个字段。LSP 片段（snippet）由 yasnippet 展开，占位符沿用同一套 `TAB` 行为。
 
 ## 鼠标
 
@@ -88,8 +104,10 @@
 | `Option+Shift+O` | `eglot-code-action-organize-imports` |
 | `Cmd+Shift+M` | 诊断列表（`consult-flymake`，缺包时 `flymake-show-buffer-diagnostics`） |
 | `F8`、`Shift+F8` | 下一条、上一条 Flymake 诊断 |
-| `Option+Shift+F` | 格式化整个缓冲区：Apheleia，其次 Eglot，最后 `indent-region` |
+| `Option+Shift+F` | 格式化整个缓冲区：Apheleia，其次 Eglot，最后 `indent-region`。Apheleia 在首次使用时才加载 |
 | `Ctrl+;` | `avy-goto-char-timer` 跳转 |
+
+保存时自动格式化默认关闭，保存只写盘。需要自动格式化时用 `C-c t f` 在当前缓冲区开启 `apheleia-mode`；Go 缓冲区由缓冲区局部的 `before-save-hook` 在内存中格式化，仍然只写盘一次。
 
 ## 保留的 Emacs `C-c` / `C-x` 前缀
 
@@ -100,7 +118,7 @@
 | `C-c c I` / `x` | 切换 Eglot inlay hints、重连服务器 |
 | `C-c c n` / `p` / `e` | 下一条、上一条 Flymake 诊断，当前缓冲区诊断列表 |
 | `C-c c h` | `eldoc-box-help-at-point` |
-| `C-c c F`、`C-c t f` | 用 Apheleia 手动格式化、切换 Apheleia 模式 |
+| `C-c c F`、`C-c t f` | 用 Apheleia 手动格式化当前缓冲区、切换当前缓冲区的保存自动格式化（`apheleia-mode`） |
 | `C-c c o` | C/C++ 头文件与源文件互跳（`ff-find-other-file`） |
 | `C-c c b` / `T` / `l` | `rust-ts-mode` 中运行 Cargo check / test / clippy |
 | `C-x g`、`Ctrl+Shift+G`、`C-c g g` | 打开 Magit 状态 |

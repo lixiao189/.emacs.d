@@ -44,6 +44,15 @@
   (eglot-events-buffer-config '(:size 0 :format full))
   (eglot-extend-to-xref t)
   (eglot-report-progress nil)
+  ;; Servers such as clangd advertise `:documentOnTypeFormattingProvider'
+  ;; with "\n" as the trigger character.  Eglot then reformats on every
+  ;; RET before our own `electric-pair-local-mode'/`electric-indent-mode'
+  ;; run, which rewrites `int main() {|} + RET' into `int main() {\n\n|}'
+  ;; (cursor parked on the closing brace) instead of the expected indented
+  ;; blank line.  Disabling on-type formatting keeps newline handling under
+  ;; Emacs' electric modes; full/range formatting still works via
+  ;; `eglot-format-buffer' and Apheleia.
+  (eglot-ignored-server-capabilities '(:documentOnTypeFormattingProvider))
   (eglot-workspace-configuration
    '(:gopls (:usePlaceholders t :staticcheck t :completeUnimported t
              :analyses (:unusedparams t :shadow t))
@@ -157,8 +166,7 @@
 
 (use-package apheleia
   :if (or (locate-library "apheleia") use-package-always-ensure)
-  :hook ((prog-mode . apheleia-mode)
-         (apheleia-mode . my/go-configure-format-on-save))
+  :hook (apheleia-mode . my/go-configure-format-on-save)
   :bind (("C-c c F" . apheleia-format-buffer)
          ("C-c t f" . apheleia-mode))
   :config

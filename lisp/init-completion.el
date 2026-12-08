@@ -4,8 +4,63 @@
 
 (require 'use-package)
 
+(eval-when-compile (when (bound-and-true-p byte-compile-current-file)
+                     (require 'orderless nil t)))
+
 (declare-function project-root "project" (project))
 (declare-function yas-reload-all "yasnippet" (&optional no-jit interactive))
+(declare-function cape-capf-buster "cape" (capf &rest args))
+(declare-function cape-capf-nonexclusive "cape" (capf &rest args))
+(declare-function eglot-completion-at-point "eglot" (&rest args))
+(declare-function eglot-managed-p "eglot" ())
+(defvar yas-verbosity)
+
+(defun my/completion-setup-ignore-case ()
+  "Make in-buffer completion case-insensitive, as in VS Code."
+  (setq-local completion-ignore-case t))
+
+(defvar-local my--eglot-capf nil
+  "The Cape-wrapped Eglot CAPF installed in this buffer, if any.")
+
+(defun my/eglot-setup-capf ()
+  "Make Eglot's completion fuzzy and non-exclusive through Cape.
+Idempotent across repeated `eglot-managed-mode-hook' runs (for
+example after `eglot-reconnect'): the wrapper is replaced in place
+when present, prepended otherwise.  When Eglot stops managing the
+buffer, the wrapper recorded in `my--eglot-capf' is removed again."
+  (cond
+   ((not (eglot-managed-p))
+    (when (and my--eglot-capf
+               (memq my--eglot-capf completion-at-point-functions))
+      (setq-local completion-at-point-functions
+                  (remq my--eglot-capf completion-at-point-functions)))
+    (setq-local my--eglot-capf nil))
+   ((and (locate-library "cape")
+         (require 'cape nil t))
+    ;; Drop a previous wrapper first so repeated hook runs stay idempotent.
+    ;; `remq' copies instead of destructively modifying the list, which may
+    ;; share structure with the global/default `completion-at-point-functions'.
+    (when (and my--eglot-capf
+               (memq my--eglot-capf completion-at-point-functions))
+      (setq-local completion-at-point-functions
+                  (remq my--eglot-capf completion-at-point-functions)))
+    (let ((wrapped (cape-capf-nonexclusive
+                    (cape-capf-buster #'eglot-completion-at-point))))
+      (setq-local completion-at-point-functions
+                  (if (memq #'eglot-completion-at-point
+                            completion-at-point-functions)
+                      (mapcar (lambda (fn)
+                                (if (eq fn #'eglot-completion-at-point)
+                                    wrapped
+                                  fn))
+                              completion-at-point-functions)
+                    (cons wrapped completion-at-point-functions)))
+      (setq-local my--eglot-capf wrapped)))))
+
+(with-eval-after-load 'eglot
+  (add-hook 'eglot-managed-mode-hook #'my/completion-setup-ignore-case)
+  (when (locate-library "cape")
+    (add-hook 'eglot-managed-mode-hook #'my/eglot-setup-capf)))
 
 (use-package vertico
   :if (or (locate-library "vertico") use-package-always-ensure)
@@ -38,8 +93,13 @@
   (completion-category-defaults nil)
   (completion-category-overrides
    '((file (styles basic partial-completion))
-     (eglot (styles orderless))
-     (eglot-capf (styles orderless)))))
+     (eglot-capf (styles my/orderless-eglot basic))))
+  :config
+  (orderless-define-completion-style my/orderless-eglot
+    (orderless-matching-styles '(orderless-literal
+                                 orderless-prefixes
+                                 orderless-initialism
+                                 orderless-flex))))
 
 (use-package marginalia
   :if (or (locate-library "marginalia") use-package-always-ensure)
@@ -95,32 +155,49 @@
   :hook ((prog-mode . corfu-mode)
          (shell-mode . corfu-mode)
          (eshell-mode . corfu-mode)
-         (conf-mode . corfu-mode))
+         (conf-mode . corfu-mode)
+         (corfu-mode . my/completion-setup-ignore-case))
   :custom
   (corfu-auto t)
-  (corfu-auto-delay 0.15)
-  (corfu-auto-prefix 2)
-  (corfu-cycle t)
-  (corfu-preselect 'prompt)
+  (corfu-auto-delay 0.1)
+  (corfu-auto-prefix 1)
+  (corfu-auto-trigger ".:>/")
+  (corfu-preselect 'first)
+  (corfu-preview-current nil)
+  (corfu-on-exact-match nil)
+  (corfu-quit-at-boundary 'separator)
   (corfu-quit-no-match 'separator)
+  (corfu-count 12)
+  (corfu-min-width 25)
+  (corfu-max-width 80)
+  (corfu-cycle t)
   (corfu-scroll-margin 4)
   (tab-always-indent 'complete)
   :bind (:map corfu-map
-              ("TAB" . corfu-next)
-              ("<tab>" . corfu-next)
+              ("TAB" . corfu-insert)
+              ("<tab>" . corfu-insert)
+              ("RET" . corfu-insert)
+              ("<return>" . corfu-insert)
+              ("<down>" . corfu-next)
               ("C-n" . corfu-next)
-              ("S-TAB" . corfu-previous)
-              ("<backtab>" . corfu-previous)
+              ("<up>" . corfu-previous)
               ("C-p" . corfu-previous)
+              ("M-TAB" . corfu-complete)
               ("M-d" . corfu-popupinfo-toggle)
-              ("<escape>" . corfu-quit)))
+              ("M-n" . corfu-popupinfo-scroll-up)
+              ("M-p" . corfu-popupinfo-scroll-down)
+              ("<escape>" . corfu-quit))
+  :config
+  (keymap-set corfu-mode-map "M-<escape>" #'completion-at-point))
 
 (use-package corfu-popupinfo
   :ensure nil
   :after corfu
   :demand t
   :custom
-  (corfu-popupinfo-delay '(0.4 . 0.2))
+  (corfu-popupinfo-delay '(0.25 . 0.1))
+  (corfu-popupinfo-max-height 15)
+  (corfu-popupinfo-max-width 70)
   :config
   (corfu-popupinfo-mode 1))
 
@@ -150,8 +227,8 @@
 (use-package yasnippet
   :if (or (locate-library "yasnippet") use-package-always-ensure)
   :hook (prog-mode . yas-minor-mode)
-  :custom
-  (yas-verbosity 0)
+  :init
+  (setq yas-verbosity 0)
   :config
   (yas-reload-all))
 

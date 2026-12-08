@@ -61,13 +61,34 @@ env -u EMACS_BOOTSTRAP emacs -nw --init-directory "$PWD" --eval \
 
 空白启动时期望 `Deferred features loaded: nil`。基准数据见 [`languages-and-setup.md`](languages-and-setup.md#启动实测)。
 
+延迟加载通过不代表 `:custom` 生效：`use-package :custom` 只对 `defcustom` 有效，设置在 `defvar` 上会静默丢失（插件版本升级后变量定义搬去另一个文件也一样）。修改补全相关设置后，在临时副本里跑一次生效核查：
+
+```sh
+env -u EMACS_BOOTSTRAP emacs --batch --init-directory "$PWD" -l early-init.el -l init.el \
+  --eval '(run-hooks (quote after-init-hook))' \
+  --eval '(progn (require (quote corfu)) (require (quote corfu-auto)) (require (quote corfu-popupinfo))
+                 (require (quote eglot)) (require (quote yasnippet))
+                 (message "auto=%S delay=%S prefix=%S trigger=%S preselect=%S preview=%S count=%S popupinfo=%S/%S yas-verb=%S ignored=%S"
+                          corfu-auto corfu-auto-delay corfu-auto-prefix corfu-auto-trigger
+                          corfu-preselect corfu-preview-current corfu-count
+                          corfu-popupinfo-max-width corfu-popupinfo-max-height
+                          yas-verbosity eglot-ignored-server-capabilities))'
+```
+
+期望输出 `auto=t delay=0.1 prefix=1 trigger=".:>/" preselect=first preview=nil count=12 popupinfo=70/15 yas-verb=0 ignored=(:documentOnTypeFormattingProvider)`；`yas-verb=3` 或 `ignored=nil` 属于 `:custom` 未生效。
+
 ## 场景复测
 
 涉及终端、语言或保存链路的改动，还需实际触发相应模式和命令：
 
 - 在 `vterm-mode` 中确认裸 `<escape>` 透传到终端，行号、`hl-line` 和 `show-paren` 已关闭。
 - 移除或模拟缺失语法库，确认 `go-ts-mode` / `rust-ts-mode` / Markdown 的回退模式。
-- 在 Go 缓冲区保存文件，确认 Apheleia 走缓冲区局部 `before-save-hook` 且只写盘一次。
+- 在 C++ 缓冲区用 `c++-ts-mode` 连上真实 `clangd`，在 `int main() {|}` 的 `{` 后按 RET：结果须精确为 `int main() {` / 两个空格 / `}`，光标停在第 2 行第 2 列。这同时验证 `eglot-ignored-server-capabilities` 已屏蔽 `:documentOnTypeFormattingProvider`，否则 clangd 会抢先重排并把光标停在右花括号上。
+- 在 C++ 缓冲区等待自动弹窗后用 `TAB` 与 `RET` 分别接受候选；用 `↓`/`↑`/`C-n`/`C-p` 切换；`M-d` 开关文档浮窗，`M-n`/`M-p` 滚动；`Escape` 关闭弹窗；`M-TAB`/`C-M-i`/`M-<escape>` 手动触发。
+- 确认 LSP 候选大小写不敏感：输入小写 `wid` 应列出 `Widget`；同一位置把 `completion-ignore-case` 临时设为 `nil` 后候选为空，说明缓冲区局部值为 `t` 且已生效。
+- 确认 LSP 片段由 yasnippet 展开：选择 `Widget(std::string)` 这类带参数的候选，占位符跳转用 `TAB`。
+- 确认非独占回退：在 clangd 无候选的位置（如注释后的普通单词前缀）仍能获得 `cape-dabbrev`/`cape-keyword` 候选，而不是空弹窗。
+- 确认保存不自动格式化：未开 `apheleia-mode` 时保存 C/C++/Python/Go/Rust 文件，磁盘内容与缓冲区一致；`M-x apheleia-mode` 或 `C-c t f` 开启后，Go 缓冲区仍走缓冲区局部 `before-save-hook` 且只写盘一次。
 - 在 Rust workspace 成员中格式化，确认 `rustfmt` 使用离线 Cargo metadata 解析出的 edition。
 - 绑定变更后按 [`keybindings.md`](keybindings.md) 抽查 `Cmd` 键、`Cmd+K` 前缀与 Cmd+鼠标左键跳转。
 - 字体或图标变更后，先在图形会话中确认正文字体命中系统自带字体：`(font-get (find-font (font-spec :family "SF Mono")) :family)` 与 `Menlo` 至少一项非 nil，`(find-font (font-spec :family "PingFang SC"))` 非 nil，且 `(face-attribute 'default :family)` 等于命中的编程字体。
