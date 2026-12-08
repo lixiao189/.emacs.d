@@ -80,10 +80,18 @@
          ("s-8" . tab-bar-select-tab)
          ("s-9" . tab-bar-select-tab)))
 
-(defun my/setup-dashboard-for-clients ()
-  "Choose Dashboard for subsequent emacsclient sessions without files."
+(declare-function dashboard-open "dashboard")
+(declare-function dashboard-resize-on-hook "dashboard")
+
+(defun my/setup-dashboard-startup ()
+  "Open Dashboard on blank interactive startup and configure emacsclient."
   (when (locate-library "dashboard")
-    (setq initial-buffer-choice #'dashboard-open)))
+    (setq initial-buffer-choice #'dashboard-open)
+    (when (and (not noninteractive)
+               (not (daemonp))
+               (eq (current-buffer) (get-buffer "*scratch*"))
+               (< (length command-line-args) 2))
+      (dashboard-open))))
 
 (use-package dashboard
   :if (or (locate-library "dashboard") use-package-always-ensure)
@@ -100,7 +108,9 @@
         dashboard-projects-backend 'project-el
         dashboard-items '((recents . 8) (projects . 6))
         dashboard-footer-messages '("Meow Modal + Tree-sitter + Eglot · Press SPC ? for cheatsheet"))
-  (add-hook 'emacs-startup-hook #'my/setup-dashboard-for-clients 90))
+  (add-hook 'emacs-startup-hook #'my/setup-dashboard-startup 90)
+  :config
+  (add-hook 'window-size-change-functions #'dashboard-resize-on-hook 100))
 
 (use-package indent-bars
   :if (or (locate-library "indent-bars") use-package-always-ensure)
