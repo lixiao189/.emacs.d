@@ -108,7 +108,7 @@
 
 (defconst my/bootstrap-package-list
   '(no-littering exec-path-from-shell doom-themes nerd-icons doom-modeline
-    dashboard indent-bars rainbow-delimiters meow avy vertico orderless
+    dashboard indent-bars rainbow-delimiters avy vertico orderless
     marginalia nerd-icons-completion consult embark embark-consult corfu
     nerd-icons-corfu cape yasnippet vterm vterm-toggle treemacs
     treemacs-nerd-icons treemacs-magit diff-hl magit eldoc-box apheleia)

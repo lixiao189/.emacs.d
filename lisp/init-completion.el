@@ -18,7 +18,8 @@
               ("C-j" . vertico-next)
               ("C-k" . vertico-previous)
               ("C-n" . vertico-next)
-              ("C-p" . vertico-previous)))
+              ("C-p" . vertico-previous)
+              ("<escape>" . abort-recursive-edit)))
 
 (use-package vertico-directory
   :ensure nil
@@ -79,8 +80,8 @@
 
 (use-package embark
   :if (or (locate-library "embark") use-package-always-ensure)
+  :commands embark-dwim
   :bind (("C-." . embark-act)
-         ("s-." . embark-dwim)
          ("C-h B" . embark-bindings)))
 
 (use-package embark-consult
@@ -111,7 +112,8 @@
               ("S-TAB" . corfu-previous)
               ("<backtab>" . corfu-previous)
               ("C-p" . corfu-previous)
-              ("M-d" . corfu-popupinfo-toggle)))
+              ("M-d" . corfu-popupinfo-toggle)
+              ("<escape>" . corfu-quit)))
 
 (use-package corfu-popupinfo
   :ensure nil

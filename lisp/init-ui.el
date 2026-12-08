@@ -50,8 +50,8 @@
         doom-modeline-icon t
         doom-modeline-major-mode-icon t
         doom-modeline-buffer-file-name-style 'truncate-upto-project
-        doom-modeline-modal t
-        doom-modeline-modal-icon t
+        doom-modeline-modal nil
+        doom-modeline-modal-icon nil
         doom-modeline-lsp t
         doom-modeline-vcs-max-length 20
         doom-modeline-env-version nil))
@@ -67,9 +67,12 @@
         tab-bar-auto-width nil
         tab-bar-format '(tab-bar-format-tabs tab-bar-separator))
   :bind (("s-t" . tab-new)
+         ("s-T" . tab-undo)
          ("s-w" . tab-close)
          ("s-{" . tab-previous)
          ("s-}" . tab-next)
+         ("M-s-<left>" . tab-previous)
+         ("M-s-<right>" . tab-next)
          ("s-1" . tab-bar-select-tab)
          ("s-2" . tab-bar-select-tab)
          ("s-3" . tab-bar-select-tab)
@@ -107,7 +110,7 @@
         dashboard-banner-logo-title "Emacs 31 · Fast Native Dev Environment"
         dashboard-projects-backend 'project-el
         dashboard-items '((recents . 8) (projects . 6))
-        dashboard-footer-messages '("Meow Modal + Tree-sitter + Eglot · Press SPC ? for cheatsheet"))
+        dashboard-footer-messages '("Tree-sitter + Eglot · Cmd+P files · Cmd+Shift+P commands"))
   (add-hook 'emacs-startup-hook #'my/setup-dashboard-startup 90)
   :config
   (add-hook 'window-size-change-functions #'dashboard-resize-on-hook 100))
@@ -127,12 +130,17 @@
         indent-bars-color '(highlight :face-bg t :blend 0.22)
         indent-bars-color-by-depth nil))
 
-(setq-default display-line-numbers-type 'relative
+(setq-default display-line-numbers-type t
               display-line-numbers-width-start t)
 (dolist (hook '(prog-mode-hook text-mode-hook conf-mode-hook))
   (add-hook hook #'display-line-numbers-mode))
 (dolist (hook '(prog-mode-hook text-mode-hook))
   (add-hook hook #'hl-line-mode))
+
+;; A thin bar cursor keeps the character under point readable, and hollow
+;; cursors mark the windows that do not have focus.
+(setq-default cursor-type '(bar . 2)
+              cursor-in-non-selected-windows 'hollow)
 
 (use-package rainbow-delimiters
   :if (or (locate-library "rainbow-delimiters") use-package-always-ensure)

@@ -26,6 +26,7 @@
 (dolist (parameter '((tool-bar-lines . 0)
                      (vertical-scroll-bars . nil)
                      (horizontal-scroll-bars . nil)
+                     (cursor-type . (bar . 2))
                      (ns-transparent-titlebar . t)
                      (ns-appearance . dark)
                      (background-color . "#1a1b26")

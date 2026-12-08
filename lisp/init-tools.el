@@ -13,9 +13,6 @@
 (declare-function diff-hl-update "diff-hl" ())
 (declare-function diff-hl-dired-update "diff-hl-dired" ())
 (declare-function diff-hl-magit-post-refresh "diff-hl" ())
-(declare-function magit-status-jump "magit-status")
-(declare-function magit-delete-thing "magit-mode" ())
-(declare-function magit-diff-show-or-scroll-up "magit-diff" ())
 
 (defvar my/vterm-escape-map
   `((t . ,(define-keymap "<escape>" #'vterm-send-escape)))
@@ -27,6 +24,7 @@
   (hl-line-mode -1)
   (show-paren-local-mode -1)
   (setq-local confirm-kill-processes nil
+              cursor-type 'box
               emulation-mode-map-alists
               (cons 'my/vterm-escape-map
                     (remq 'my/vterm-escape-map emulation-mode-map-alists))))
@@ -68,7 +66,8 @@
 (use-package vterm-toggle
   :if (or (locate-library "vterm-toggle") use-package-always-ensure)
   :commands (vterm-toggle vterm-toggle-cd)
-  :bind (("s-j" . vterm-toggle)
+  :bind (("C-`" . vterm-toggle)
+         ("s-j" . vterm-toggle)
          ("C-c t t" . vterm-toggle)
          ("C-c t c" . vterm-toggle-cd))
   :custom
@@ -79,7 +78,8 @@
 (use-package treemacs
   :if (or (locate-library "treemacs") use-package-always-ensure)
   :commands (treemacs treemacs-select-window treemacs-find-file)
-  :bind (("s-b" . treemacs)
+  :bind (("s-E" . treemacs-select-window)
+         ("s-b" . treemacs)
          ("C-c o p" . treemacs)
          ("C-c o P" . treemacs-select-window))
   :hook (treemacs-mode . my-treemacs-mode-setup)
@@ -160,16 +160,13 @@
   :if (or (locate-library "magit") use-package-always-ensure)
   :commands (magit-status magit-dispatch magit-file-dispatch magit-project-status)
   :bind (("C-x g" . magit-status)
+         ("C-S-g" . magit-status)
          ("C-c g g" . magit-status)
          ("C-c g d" . magit-dispatch)
          ("C-c g f" . magit-file-dispatch))
   :custom
   (magit-display-buffer-function #'magit-display-buffer-same-window-except-diff-v1)
-  (magit-save-repository-buffers 'dontask)
-  :config
-  (keymap-set magit-status-mode-map "M-j" #'magit-status-jump)
-  (keymap-set magit-status-mode-map "M-k" #'magit-delete-thing)
-  (keymap-set magit-status-mode-map "M-SPC" #'magit-diff-show-or-scroll-up))
+  (magit-save-repository-buffers 'dontask))
 
 (use-package project
   :ensure nil

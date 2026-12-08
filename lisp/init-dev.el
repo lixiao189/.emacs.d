@@ -20,6 +20,13 @@
   :ensure nil
   :commands eglot-ensure
   :bind (:map eglot-mode-map
+              ("<f12>" . xref-find-definitions)
+              ("M-<f12>" . xref-find-definitions-other-window)
+              ("S-<f12>" . xref-find-references)
+              ("s-<f12>" . eglot-find-implementation)
+              ("<f2>" . eglot-rename)
+              ("M-O" . eglot-code-action-organize-imports)
+              ("s-." . eglot-code-actions)
               ("C-c c a" . eglot-code-actions)
               ("C-c c O" . eglot-code-action-organize-imports)
               ("C-c c r" . eglot-rename)
@@ -76,6 +83,9 @@
 (use-package flymake
   :ensure nil
   :bind (:map flymake-mode-map
+              ("<f8>" . flymake-goto-next-error)
+              ("S-<f8>" . flymake-goto-prev-error)
+              ("s-M" . my/flymake-diagnostics)
               ("C-c c n" . flymake-goto-next-error)
               ("C-c c p" . flymake-goto-prev-error)
               ("C-c c e" . my/flymake-diagnostics))
@@ -171,19 +181,56 @@
         (alist-get 'rust-ts-mode apheleia-mode-alist) 'rustfmt
         (alist-get 'rust-mode apheleia-mode-alist) 'rustfmt))
 
+(defconst my/c-indent-offset 4
+  "Indent step for C buffers.")
+
+(defconst my/c++-indent-offset 2
+  "Indent step for C++ buffers, matching the project's two-space style.")
+
+(defun my/c-ts-indent-setup (offset)
+  "Apply OFFSET to the current C or C++ Tree-sitter buffer.
+
+Emacs 31 uses `c-ts-indent-offset'; `c-ts-mode-indent-offset' is only an
+obsolete alias.  `tab-width' follows the offset so that tabs, should they
+appear, stay one indent step wide."
+  (setq-local c-ts-indent-offset offset
+              tab-width offset))
+
+(defun my/c-ts-mode-indent-setup ()
+  "Indent C buffers with `my/c-indent-offset'."
+  (my/c-ts-indent-setup my/c-indent-offset))
+
+(defun my/c++-ts-mode-indent-setup ()
+  "Indent C++ buffers with `my/c++-indent-offset'."
+  (my/c-ts-indent-setup my/c++-indent-offset))
+
+(defun my/c-mode-indent-setup ()
+  "Indent traditional C buffers with `my/c-indent-offset'."
+  (setq-local c-basic-offset my/c-indent-offset
+              tab-width my/c-indent-offset))
+
+(defun my/c++-mode-indent-setup ()
+  "Indent traditional C++ buffers with `my/c++-indent-offset'."
+  (setq-local c-basic-offset my/c++-indent-offset
+              tab-width my/c++-indent-offset))
+
 (use-package c-ts-mode
   :ensure nil
   :bind (:map c-ts-base-mode-map ("C-c c o" . ff-find-other-file))
+  :hook ((c-ts-mode . my/c-ts-mode-indent-setup)
+         (c++-ts-mode . my/c++-ts-mode-indent-setup))
   :custom
-  (c-ts-indent-offset 4)
+  (c-ts-indent-offset my/c-indent-offset)
   (c-ts-mode-indent-style 'bsd))
 
 (use-package cc-mode
   :ensure nil
   :bind (:map c-mode-base-map ("C-c c o" . ff-find-other-file))
+  :hook ((c-mode . my/c-mode-indent-setup)
+         (c++-mode . my/c++-mode-indent-setup))
   :custom
   (c-default-style '((java-mode . "java") (awk-mode . "awk") (other . "bsd")))
-  (c-basic-offset 4))
+  (c-basic-offset my/c-indent-offset))
 
 (defun my/python-project-virtualenv ()
   "Use the closest project .venv in the current Python buffer."
