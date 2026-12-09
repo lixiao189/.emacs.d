@@ -74,10 +74,9 @@ graphical frame existed therefore stay unclipped as well."
   "Install `Symbols Nerd Font Mono' on graphical FRAME when it is missing.
 
 The check runs only in an interactive graphical frame with `nerd-icons'
-installed.  `nerd-icons' is loaded only when the font is actually
-missing, so a complete setup keeps the package deferred.  The download
-is attempted at most once per session, and failures such as an offline
-network are reported and otherwise ignored."
+installed.  This function loads the package only when the font is
+missing.  It attempts the download at most once per session and logs
+failures such as an offline network."
   (let ((frame (or frame (selected-frame))))
     (when (and (not noninteractive)
                (display-graphic-p frame)
@@ -213,8 +212,7 @@ network are reported and otherwise ignored."
 (dolist (hook '(prog-mode-hook text-mode-hook))
   (add-hook hook #'hl-line-mode))
 
-;; A thin bar cursor keeps the character under point readable, and hollow
-;; cursors mark the windows that do not have focus.
+;; Use a thin bar in the selected window and hollow cursors elsewhere.
 (setq-default cursor-type '(bar . 2)
               cursor-in-non-selected-windows 'hollow)
 

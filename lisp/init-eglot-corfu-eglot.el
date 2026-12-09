@@ -5,10 +5,9 @@
 ;; hook and no buffer-local state: `my/ec-eglot-advise' is the explicit step the
 ;; coordinator takes at load time, so a reload never stacks a second layer.
 ;;
-;; Every Eglot/jsonrpc private symbol the bridge touches is accessed from this
-;; file, together with the probe that guards them.  When Eglot or jsonrpc
-;; renames one of these, this file plus the Corfu half of `my/ec-abi-p' is the
-;; whole audit surface; nothing else in the bridge reaches into Eglot.
+;; This file centralizes the bridge's use of private Eglot and jsonrpc
+;; symbols and contains the Eglot side of the interface probe.  Run the
+;; integration tests after upgrading these packages.
 
 (require 'cl-lib)
 (require 'subr-x)
@@ -57,7 +56,7 @@ must keep stock Eglot completion and its stock Corfu auto hook."
   (and (eglot-managed-p) (not (eglot-server-capable :completionProvider))))
 
 (defun my/ec-eglot-abi-p ()
-  "Return non-nil when the Eglot/jsonrpc interfaces the bridge uses exist."
+  "Return non-nil when the probed Eglot and jsonrpc symbols are available."
   (and (boundp 'eglot--capf-session)
        (cl-every #'fboundp '(eglot--request eglot--TextDocumentPositionParams
                             eglot--signal-textDocument/didChange jsonrpc--remove
@@ -70,7 +69,7 @@ must keep stock Eglot completion and its stock Corfu auto hook."
 ;; instead of spreading Eglot internals through the state machine.
 
 (defun my/ec-eglot-docver ()
-  "Return the document version Eglot last sent to the server."
+  "Return Eglot's current document version, including unsent edits."
   eglot--docver)
 
 (defun my/ec-eglot-position (&optional pos)

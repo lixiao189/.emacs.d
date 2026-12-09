@@ -54,7 +54,7 @@
                          (or (not method) (equal method (plist-get entry :method)))) collect entry))))
 
 (defun my/ec-test-replies ()
-  "Wire-level reply records.  Non-nil once a reply actually reached stdout."
+  "Return reply records logged after the mock server flushes stdout."
   (when (file-exists-p my/ec-test-log)
     (with-temp-buffer
       (insert-file-contents my/ec-test-log)
@@ -127,7 +127,7 @@
 
 (defun my/ec-test-command (command &optional event)
   ;; Run the actual command and hooks without setting `executing-kbd-macro'.
-  ;; Batch measures command/hook cost only. GUI uses actual key events.
+  ;; The timer here covers the command and hooks.  GUI probes use key events.
   (let* ((this-command command) (last-command-event event)
          (start (float-time)))
     (run-hooks 'pre-command-hook)
@@ -300,7 +300,7 @@ UTF-16/UTF-8 coordinates on the wire (textDocumentSync: 2)."
             (should (= (plist-get (plist-get range :start) :character) (+ width 3)))
             (should (= (plist-get (plist-get range :end) :character) (+ width 3)))
             (should (equal (plist-get change :text) ":")))
-          ;; The completion request references the synchronized text/version.
+          ;; The server records the synchronized text and version with the request.
           (let* ((comp (car (last (my/ec-test-completions))))
                  (position (plist-get (plist-get comp :params) :position)))
             (should (= (plist-get comp :version) (plist-get last :version)))
@@ -1225,9 +1225,8 @@ Each mode is labelled in the output so the two runs cannot be confused."
     (should (= corfu--index 2))))
 
 (ert-deftest my/ec-quick-suggest-delays-plain-first-typing ()
-  ;; A plain first typed character schedules a resettable quick-suggest
-  ;; timer.  Widening only that timer keeps the burst injection below the
-  ;; real 10ms schedule, so the assertions never race the millisecond clock.
+  ;; Verify that every keystroke requests the configured 10 ms delay.
+  ;; Run those timers with 500 ms instead so the burst can finish first.
   (my/ec-test-with-server ("" '("--delay" "0.3" "--count" "100" "--sync-kind" "2"))
     (let ((delays nil) (actual (symbol-function 'run-at-time)))
       (cl-letf (((symbol-function 'run-at-time)

@@ -42,8 +42,8 @@
 - 常规启动须离线可用。第三方包用 `locate-library` 或显式 bootstrap 条件防护，缺包时保留内置 `modus-vivendi-tinted` 与基本编辑能力。安装由 `M-x my/bootstrap-packages` 显式触发并刷新 quickstart，或在安装会话设置 `EMACS_BOOTSTRAP=1`，完成后运行 `M-x my/update-package-quickstart`。普通启动取消该环境变量。
 - 保持 `use-package-always-defer t`。新增包通过命令、绑定或实际使用场景的 hook 加载，避免把功能带入冷启动。保留必要的启动组件及其加载顺序。
 - `init-completion` 先加载 `init-minibuffer`，再加载 `init-buffer-completion`。两个子模块独立注册配置，互不 `require`。补全链路保持延迟加载。Corfu 挂 prog/shell/eshell/conf 模式。Cape 在 Corfu 激活后可用，Yasnippet 按需加载。`my/eglot-setup-capf` 协调 `eglot-managed-mode-hook` 和 `corfu-mode-hook`，用 `remq` 保留其他 CAPF 及原顺序，重复运行和退出均须幂等。补全缓冲区局部设置 `completion-ignore-case` 为 `t`，Eglot 保留 `:documentOnTypeFormattingProvider` 屏蔽。
-- Eglot 受管且 Corfu 支持弹窗时，普通按键只记录状态，命令返回后发送 `didChange` 与异步 completion。快照和弹窗均未出现时，普通符号输入重置 10 ms 的首轮自动补全计时器。服务器触发串、手动请求和已有弹窗或快照的处理沿用零延迟调度。已开弹窗的 CAPF 始终读取快照，不完整表同时异步刷新。以 generation、point、tick、window 和 server 等条件拒绝过期响应。自动补全及文档更新禁止同步 completion/resolve，显式确认可以执行必要的 resolve。升级 Eglot、jsonrpc 或 Corfu 后重跑私有接口与 mock 门禁。
-- 桥接入口持有会话状态和 hook 生命周期。Eglot 适配与补全编辑模块可以独立加载，加载时不安装 advice 或 hook。显式编辑的缓冲区写入由桥接入口的原子修改组保护。
+- Eglot 受管且 Corfu 支持弹窗时，输入命令只记录补全状态。需要向服务器请求补全时，桥接在命令返回后先刷新待发送的 `didChange`，再发送异步 completion。快照和弹窗均未出现时，普通符号输入重置 10 ms 的首轮自动补全计时器。服务器触发串、手动请求和已有弹窗或快照的处理沿用零延迟调度。桥接 CAPF 只读取有效快照，可复用的不完整表同时异步刷新。以 generation、point、tick、window 和 server 等条件拒绝过期响应。自动补全及文档更新禁止同步 completion/resolve，显式确认可以执行必要的 resolve。升级 Eglot、jsonrpc 或 Corfu 后重跑私有接口与 mock 门禁。
+- 桥接入口持有会话状态和 hook 生命周期。Eglot 适配与补全编辑模块可以脱离桥接入口加载，编辑模块依赖适配层。加载这两个模块时不安装 advice 或 hook。显式编辑的缓冲区写入由桥接入口的原子修改组保护。
 - 保留普通 Corfu 的 `corfu-auto-trigger ""`、0.25 秒和 2 字符阈值。`corfu-popupinfo-delay` 为 `'(nil . 0.5)`，`corfu-popupinfo-hide` 为 `t`。`cape-dabbrev-buffer-function` 为 `#'current-buffer`，用 `my/cape-dabbrev` 在 `input-pending-p` 时跳过扫描。大缓冲区的扫描窗口使用带标签的 `with-restriction`，确保 Emacs 内部的 `widen` 无法解除边界。
 - 图标统一使用 `nerd-icons`，禁止引入 `all-the-icons`。GUI 的 `diff-hl` 使用左 fringe，`flymake` 使用右 fringe。TTY 的 `diff-hl` 使用 margin。Diff-hl 在本地用异步差异进程刷新，上一组结果读完后再启动排队的刷新，防止复用同一输出缓冲区时标记错位。
 - 图标码位必须由只含图标的 `Symbols Nerd Font Mono` 渲染，不能用编程字体。`my/setup-fonts` 通过前置 `my/nerd-icon-char-ranges`（仅含 `nerd-icons` 使用的私用区 PUA 码位，不拦截普通 Unicode 符号）的 fontset 映射实现，并同步 `nerd-icons-font-family`。GUI 正文和 `han` 首选 `Maple Mono NF CN`，缺失时正文依次回退到 `SF Mono`、`Menlo`，`han` 回退到 `PingFang SC`。在每个图形 frame（含 daemon 新建 frame）上重新应用字体设置。
@@ -51,7 +51,7 @@
 - 按 `treesit-language-available-p` 检查每个模式的全部语法库，再写入 `treesit-enabled-modes`。保留缺库和超大缓冲区回退，以及 Markdown 双语法检查。
 - `vterm-mode` 用缓冲区局部 emulation map 将裸 `<escape>` 交给 `vterm-send-escape`，并关闭行号、`hl-line` 与 `show-paren` 装饰。
 - Go 启用 Apheleia 时，由缓冲区局部 `before-save-hook` 在内存中同步格式化并随正常保存单次写盘。保留对 `apheleia-format-after-save` 的移除，避免与保存 hook 竞争。保存时自动格式化默认关闭（不在 `prog-mode` 挂 `apheleia-mode`），`my/format-buffer` 用 `locate-library` 加 `(require 'apheleia nil t)` 惰性加载。Rust `rustfmt` 通过离线 Cargo metadata 读取 crate 的有效 edition，涵盖 workspace 继承。只有找不到父目录 `Cargo.toml` 时才使用 `2024`。
-- 保持 `etc/` 中手工维护的文件可追踪，例如 `etc/yasnippet/snippets/`。包、语法二进制、本地 Custom 和生成状态均由 `.gitignore` 排除。
+- 保持 `etc/` 中手工维护的文件可追踪，例如可自行创建的 `etc/yasnippet/snippets/`。包、语法二进制、本地 Custom 和生成状态均由 `.gitignore` 排除。
 
 ## 验证门禁
 

@@ -6,12 +6,12 @@
 (require 'init-eglot-corfu-eglot)
 (require 'init-eglot-corfu-txn)
 
-;; Loaded by init-completion after both packages are active, this file is the
-;; single deferred entry point and the coordinator: it owns the request/state
-;; machine, the completion policy and the Corfu-facing scheduling.  The Eglot
-;; and jsonrpc private interfaces live in `init-eglot-corfu-eglot', and the
-;; confirmed edit transaction lives in `init-eglot-corfu-txn'.  Both are loaded
-;; only through this file and neither depends on it.
+;; `my/eglot-setup-capf' in init-buffer-completion loads this coordinator
+;; when a managed buffer uses Corfu for completion in region.  It owns
+;; request state, completion policy and Corfu scheduling.  The Eglot
+;; and jsonrpc adapter lives in `init-eglot-corfu-eglot', and confirmed
+;; edits are applied by `init-eglot-corfu-txn'.  Both modules can be loaded
+;; independently of this coordinator.
 (declare-function eglot-managed-p "eglot" ())
 (declare-function eglot-current-server "eglot" ())
 (declare-function eglot-server-capable "eglot" (&rest features))
@@ -85,7 +85,7 @@
   "Text inserted by the current bridge confirmation.
 Bound around a confirmation so `corfu--insert' can return the text the
 bridge wrote, and cleared again on rollback.")
-(defvar my/ec-raw-insert nil "When non-nil, `my/ec-confirm' delegates immediately.")
+(defvar my/ec-raw-insert nil "When non-nil, `my/ec-complete' calls the original function.")
 (defvar-local my/ec-disabled nil)
 (defvar-local my/ec-suspended-auto nil)
 (defvar-local my/ec-trace-enabled nil)
@@ -619,9 +619,8 @@ context, so a newer reentrant generation is never clobbered."
       (my/ec-build-capf state context response))))
 
 (defun my/ec-cape-file-bounds ()
-  "Return the bounds of the filename field Cape would complete, or nil.
-Follows `cape.el' exactly: the optional `cape-file-prefix' match wins,
-otherwise the whole `filename' field is used."
+  "Return the filename field to inspect for remote paths, or nil.
+Use Cape's prefix pattern when it matches, then try the filename at point."
   (let* ((prefix (and cape-file-prefix
                       (looking-back (concat (regexp-opt (ensure-list cape-file-prefix) t)
                                             "[^ \n\t]*")
@@ -991,8 +990,8 @@ reads the coordinator's structs."
           (funcall original candidate status))))))
 
 (defun my/ec-suppress-flush (original &rest args)
-  ;; The native Eglot exit function flushes at its end.  Commit the change
-  ;; group first so a failed exit cannot publish the temporary proxy text.
+  ;; Suppress the didChange flush from Eglot's native exit function during
+  ;; confirmation.  The caller flushes after the edit transaction commits.
   (unless (and my/ec-confirmation (eq (car my/ec-confirmation) my/ec-state))
     (apply original args)))
 
@@ -1240,9 +1239,7 @@ stock popups delegate unchanged."
   (my/eglot-corfu-mode -1))
 
 (defun my/ec-abi-p ()
-  "Non-nil when both halves of the bridge can find their interfaces.
-The Eglot/jsonrpc half is probed in the adapter; the Corfu half is
-probed here, where the Corfu calls live."
+  "Non-nil when the Eglot adapter and the probed Corfu symbols are available."
   (and (my/ec-eglot-abi-p) (boundp 'corfu--index)
        (cl-every #'fboundp '(corfu--popup-support-p corfu--capf-wrapper corfu--setup
                             corfu--exhibit corfu--compute corfu--prepare
@@ -1278,10 +1275,8 @@ probed here, where the Corfu calls live."
 
 (defun my/ec-uninstall ()
   "Drop the bridge from this buffer and give Eglot completion back.
-`my/ec-release-auto' is left to the caller: removing the bridge while the
-buffer stays Eglot-managed keeps stock auto suspended until Eglot stops.
-Both removal paths share `my/ec-remove-hooks' but keep their own CAPF and
-auto-restore semantics."
+Restore the suspended Corfu auto hook when Eglot no longer manages the
+buffer.  In a still-managed buffer, leave it suspended for the caller."
   (when-let* ((state my/ec-state))
     (my/ec-reset state)
     (setq my/ec-state nil)

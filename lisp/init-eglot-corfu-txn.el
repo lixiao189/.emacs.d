@@ -83,11 +83,10 @@ BEG is where the field Corfu shows starts and PROXY is its text.  The
 request snapshot the server answered is passed as ORIGIN-FIELD,
 ORIGIN-POINT and ORIGIN-END, so this function needs no bridge state.
 
-Returns the text written by the main edit, or nil when only additional
-edits were written.  Signals before writing any edit when a range is
-invalid, overlapping or read-only; the caller's change group provides
-the rollback.
-"
+Return the main edit's replacement string, which can be a snippet
+template.  Signal on invalid, overlapping, or read-only edits before
+applying them.  The caller's change group also rolls back the temporary
+field restoration on failure."
   (let* ((edit (plist-get item :textEdit))
          (snippet (and (eql (plist-get item :insertTextFormat) 2)
                        (my/ec-eglot-snippet-fn)))

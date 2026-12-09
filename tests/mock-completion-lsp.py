@@ -74,7 +74,7 @@ def offset_of(text, pos, encoding):
 
 
 def apply_change(text, change, encoding):
-    """Apply one LSP incremental contentChange (range + text) to TEXT."""
+    """Apply an LSP content change, replacing the entire text if it has no range."""
     if "range" not in change:
         return change["text"]
     start = offset_of(text, change["range"]["start"], encoding)
@@ -103,8 +103,8 @@ class Server:
             with self.lock:
                 if self.pending.pop(request_id, None) is not None:
                     self.write({"id": request_id, **({"error": error} if error else {"result": result})})
-                    # Record that this reply actually reached the wire, so
-                    # tests can wait for late/stale replies deterministically.
+                    # Record the reply after flushing it to stdout.
+                    # Tests can separately check that Emacs dispatched it.
                     self.log({"reply": request_id}, method=None)
 
         timer = threading.Timer(delay, deliver)

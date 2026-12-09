@@ -6,7 +6,7 @@
 
 - Homebrew tap `d12frosted/emacs-plus` 的 `emacs-plus@31`，目标版本 GNU Emacs 31.1，包含 `NATIVE_COMP`、`TREE_SITTER`、`MODULES` 和 `NS`。
 - GUI 正文和中文首选 `Maple Mono NF CN`，正文字号 14 pt。缺失时，正文依次回退到 macOS 自带的 `SF Mono`、`Menlo`，中文使用 `PingFang SC`。系统候选也缺失时，由 Emacs 使用默认字体。
-- Nerd Font 图标统一使用只含图标的 `Symbols Nerd Font Mono` 渲染。该字体缺失时，交互式图形会话会在 `nerd-icons` 已安装的前提下自动调用 `nerd-icons-install-fonts` 下载到 `~/Library/Fonts`，详见常见问题“图标字体首次自动下载”。也可用 `brew install --cask font-symbols-nerd-font` 手动安装。图标字体提供 1 em 的步进宽度，避免图标被正文的窄字符格裁切。
+- Nerd Font 图标使用只含图标的 `Symbols Nerd Font Mono` 渲染。该字体缺失时，交互式图形会话会在 `nerd-icons` 已安装的前提下尝试下载到 `~/Library/Fonts`，详见下方“图标字体首次自动下载”。也可用 `brew install --cask font-symbols-only-nerd-font` 手动安装。图标字体提供 1 em 的步进宽度，避免图标被正文的窄字符格裁切。
 - `rg` 用于 Consult 内容搜索，`fd` 用于 `consult-fd`，`git` 用于版本控制与拉取语法源码。安装语法库需要 C/C++ 工具链，macOS 可用 Xcode Command Line Tools。`cmake`、`libtool` 用于 Vterm 模块构建。
 - LSP 和格式化工具按语言安装。C/C++ 使用 `clangd`、`clang-format`，Python 使用 `ty`、`ruff`，Go 使用 `gopls`、`goimports` 和 Go 工具链提供的 `gofmt`，Rust 使用 `rust-analyzer`、`rustfmt` 和 Cargo，运行 Clippy 还需 `clippy` 组件。
 
@@ -30,12 +30,12 @@ brew install emacs-plus@31 ripgrep fd git cmake libtool
 | --- | --- | --- | --- | --- |
 | C/C++ | `c-ts-mode` / `c++-ts-mode`（C 4 空格，C++ 2 空格），回退到 `c-mode` / `c++-mode` | `clangd`，开启后台索引和 clang-tidy | `clang-format` | `C-c c o` 切换头文件与源文件，`C-x p c` 项目编译 |
 | Python | `python-ts-mode`，回退到 `python-mode` | 依次尝试 `ty server`、`basedpyright-langserver --stdio`、`pyright-langserver --stdio`、`pylsp` | Ruff 先整理导入，再运行格式化 | `pyproject.toml` 可标记项目根，`C-x p c` 项目编译 |
-| Go | `go-ts-mode`，缺语法时用可用的 `go-mode` 或 `prog-mode`。`go-mod-ts-mode` 需要 `gomod` 语法 | `gopls` | 优先 `goimports`，否则 `gofmt`。启用 Apheleia 时，本地未缩窄缓冲区在写盘前同步格式化 | `go.mod`、`go.work` 可标记项目根，`C-x p c` 项目编译 |
+| Go | `go-ts-mode`，缺语法时用可用的 `go-mode` 或 `prog-mode`。`go-mod-ts-mode` 需要 `gomod` 语法 | `gopls` | 优先 `goimports`，否则 `gofmt`。本地、未缩窄的 Go 源码缓冲区访问文件且开启 Apheleia 时，在写盘前同步格式化 | `go.mod`、`go.work` 可标记项目根，`C-x p c` 项目编译 |
 | Rust | `rust-ts-mode`，缺语法时用可用的 `rust-mode` 或 `prog-mode` | `rust-analyzer`，启用全部 Cargo features 并用 Clippy 检查 | `rustfmt`，通过离线 Cargo metadata 读取 crate 或 workspace 继承的 edition。无父级 `Cargo.toml` 时用 `2024` | `Cargo.toml` 可标记项目根。`rust-ts-mode` 的 `C-c c b` / `T` / `l` 分别运行 Cargo check / test / clippy |
 
 表格里的 Apheleia 列是可用的格式化器；保存时自动执行默认关闭，见下文「保存自动格式化」。
 
-Eglot 自动启动只挂在上述语言的源码模式。缓冲区须访问本地文件，且 `buffer-size` 不超过 `2 × 1024 × 1024`。连接为异步，超时 30 秒。Python 会选取最近一个带可执行 `.venv/bin/python` 的父目录，把该虚拟环境加入当前缓冲区的可执行文件搜索路径。Project 还识别 `.project`，项目切换菜单可查找文件、搜索项目、打开 Magit、终端或 Dired。
+Eglot 自动启动只挂在上述语言的源码模式。缓冲区须访问本地文件，且 `buffer-size` 不超过 `2 × 1024 × 1024` 个字符。连接为异步，超时 30 秒。Python 会选取最近一个带可执行 `.venv/bin/python` 的父目录，把该虚拟环境加入当前缓冲区的可执行文件搜索路径。Project 还识别 `.project`。用 `C-x p p` 选定项目后，可从菜单查找文件、搜索项目、打开 Magit、终端或 Dired，其中搜索、Magit 和终端依赖相应插件。
 
 ### 语法诊断
 
@@ -43,12 +43,12 @@ Eglot 自动启动只挂在上述语言的源码模式。缓冲区须访问本�
 
 ### 补全（与 VS Code 对齐）
 
-**Eglot 托管区。** 支持 Corfu 弹窗时，普通符号输入停顿 10 ms 后发起首轮异步补全。更密集的按键会重置计时器，只发送最新位置的请求。服务器声明的触发串和手动补全在命令返回后立即安排。已打开的完整列表在同一字段内本地收窄。不完整列表在继续输入时先向服务器送出异步刷新，随后在同一 worker 内用现有候选本地过滤并立即展示。首个候选默认选中，显式确认后才写入文本。`M-d` 打开文档后才按需异步 resolve，确认候选时可同步补齐插入所需的编辑。一些终端没有子 frame 支持，此时沿用 Emacs 原生手动补全。 [VS Code 快速建议延迟](https://github.com/microsoft/vscode/blob/main/src/vs/editor/common/config/editorOptions.ts)
+**Eglot 托管区。** 支持 Corfu 弹窗时，尚无快照和弹窗的普通符号输入停顿 10 ms 后发起首轮异步补全。连续输入会重置计时器，只发送最新位置的请求。服务器声明的触发串和手动补全在命令返回后立即调度。追加输入或删除追加字符时，可复用的完整列表在本地过滤，可复用的不完整列表先向服务器异步刷新，再用现有候选本地过滤。首个候选默认选中，显式确认后才写入文本。`M-d` 打开文档后才按需异步 resolve，确认候选时可同步补齐插入所需的编辑。Corfu 弹窗不可用时沿用 Emacs 原生手动补全。 [VS Code 快速建议延迟](https://github.com/microsoft/vscode/blob/main/src/vs/editor/common/config/editorOptions.ts)
 
 **常规 Corfu。** `prog-mode`、`shell-mode`、`eshell-mode` 和 `conf-mode` 中启用 Corfu，未受 Eglot 桥接控制时沿用 0.25 秒延迟和两个字符的阈值。完整键位见 [快捷键参考](keybindings.md#代码补全)。
 
-- Eglot 没有匹配项时，自动回退可尝试本地文件（`cape-file`）、当前缓冲区的单词（`my/cape-dabbrev`）和语言关键字（`cape-keyword`）。日常单词补全在缓冲区超过 102,400 字符时扫描光标前后约 20,480 字符，有待处理的按键时跳过扫描。要查找较远的单词，可显式运行 `M-x cape-dabbrev`。手动触发也允许模式提供的其他 CAPF 和远程文件路径。
-- 补全缓冲区使用局部 `completion-ignore-case` 为 `t`，所以小写缩写能命中驼峰符号（`wid` → `Widget`）；Orderless 自定义样式 `my/orderless-eglot` 组合 literal、prefixes、initialism 与 flex 四种匹配，并以 `basic` 兜底。
+- Cape 随 Corfu 加载，为常规补全提供文件、当前缓冲区的单词和语言关键字。Eglot 桥接的自动回退也使用这三种候选来源，其中 `cape-file` 只查本地路径。手动触发还允许模式提供的其他 CAPF 和远程文件路径。日常单词补全在缓冲区超过 102,400 字符时扫描光标前后各约 20,480 字符，有待处理的按键时跳过扫描。要查找较远的单词，可显式运行 `M-x cape-dabbrev`。
+- 补全缓冲区的局部 `completion-ignore-case` 为 `t`。Eglot 候选先用自定义样式 `my/orderless-eglot` 匹配，它组合 literal、prefixes、initialism 与 flex，并沿用 Orderless 的智能大小写。全小写输入可匹配驼峰符号，例如 `wid` 匹配 `Widget`。随后使用 `basic` 作为回退。
 - LSP 的 snippet 由 yasnippet 展开；`yas-minor-mode` 已安装才会向服务器声明 `snippetSupport`，占位符跳转沿用 `TAB`。
 
 ### Git 差异标记
@@ -57,31 +57,31 @@ Eglot 自动启动只挂在上述语言的源码模式。缓冲区须访问本�
 
 ### 保存自动格式化
 
-保存时自动格式化**默认关闭**，保存只写盘。需要时用 `C-c t f` 在当前缓冲区开启 `apheleia-mode`，或用 `Option+Shift+F`、`Cmd+K Cmd+F`、`C-c c F` 手动格式化。Go 缓冲区开启 `apheleia-mode` 后由缓冲区局部的 `before-save-hook` 在内存中同步格式化，仍然只写盘一次；`apheleia-format-after-save` 保持移除，避免与保存 hook 竞争。Apheleia 本身在首次手动格式化或启用时加载，不进入冷启动。
+保存时自动格式化**默认关闭**。需要时用 `C-c t f` 在当前缓冲区开启 `apheleia-mode`，或用 `Option+Shift+F`、`Cmd+K Cmd+F`、`C-c c F` 手动格式化。Go 源码缓冲区开启 `apheleia-mode` 后，缓冲区局部的 `before-save-hook` 会在访问本地文件且未缩窄时调用可用的格式化器。格式化在内存中完成，随正常保存写盘一次。`apheleia-format-after-save` 在这些 Go 源码模式中保持移除。Apheleia 在首次调用它的格式化入口或启用其模式时加载。
 
-Eglot 屏蔽了服务器的 `:documentOnTypeFormattingProvider`（`eglot-ignored-server-capabilities`）。clangd 以换行作为触发字符，若不禁用，按 `RET` 时它会先重排缓冲区，把 `int main() {|}` 的回车变成“光标停在右花括号上”，与 `electric-pair-local-mode` 和 `electric-indent-mode` 的括号回车缩进冲突。整缓冲区与选区格式化仍可用 `eglot-format-buffer` / `eglot-format`。
+Eglot 通过 `eglot-ignored-server-capabilities` 屏蔽服务器的 `:documentOnTypeFormattingProvider`。clangd 可以把换行声明为格式化触发字符。屏蔽该能力后，花括号之间按 `RET` 时由 Emacs 的电动配对与缩进处理换行。服务器支持相应能力时，仍然可以用 `eglot-format-buffer` 格式化整缓冲区，或用 `eglot-format` 格式化选区。
 
 ## 启动实测
 
-Apple M5、macOS 27.2.1、GNU Emacs 31.1。每次从隔离配置目录启动新进程，TTY 使用 `TERM=vt100`，带包会话复用已生成的 quickstart 和原生编译缓存。以下时间以秒计。
+2026-12-09 在 Apple M5、macOS 27.2.1、GNU Emacs 31.1 上取样。每次从隔离配置目录启动新进程，TTY 使用 `TERM=vt100`，带包会话共用同一份生成好的 quickstart。以下时间以秒计。
 
 | 配置 | `emacs-init-time` | `startup-elapsed` | `gcs-done` |
 | --- | ---: | ---: | ---: |
-| 带包 TTY，第 1 次 | 0.277 | 0.488 | 2 |
-| 带包 TTY，第 2 次 | 0.266 | 0.467 | 2 |
-| 带包 TTY，第 3 次 | 0.285 | 0.489 | 2 |
-| 带包 GUI | 0.529 | 0.834 | 2 |
-| 空 `elpa/` TTY，禁止网络 | 0.200 | 0.312 | 1 |
+| 带包 TTY，第 1 次 | 0.328 | 0.540 | 2 |
+| 带包 TTY，第 2 次 | 0.282 | 0.467 | 2 |
+| 带包 TTY，第 3 次 | 0.288 | 0.470 | 2 |
+| 带包 GUI | 0.523 | 0.791 | 2 |
+| 空 `elpa/` TTY，禁止网络 | 0.202 | 0.307 | 1 |
 
-四次带包空白启动的延迟核查均为 `Deferred features loaded: nil`，覆盖异步桥接、Eglot、Corfu、Cape、Yasnippet、Magit、Vterm、Treemacs、Dashboard、Consult 和 Apheleia。Orderless 属于 `completion-styles`，由 `vertico-mode` 在 `after-init-hook` 载入，与本次数字无关，也不在上述延迟列表内。空包启动验证了内置主题回退、基本编辑和 `.gz`、TRAMP 文件名处理器。另用缺语法场景确认了 Go、Rust 和 Markdown 的回退模式。`nerd-icons` 由 `doom-modeline` 在 `after-init-hook` 载入，不属于上述延迟列表；图标字体已安装时 `my/ensure-nerd-icon-font` 不触发下载，`my/nerd-font-install-attempted` 保持 nil。用 `*Messages*` 中的 `Emacs startup` 行查看本机数据。GUI、字体和首次编译成本会随环境变化。
+四次带包启动都带有探针参数，启动结束时异步桥接、Eglot、Corfu、Cape、Yasnippet、Magit、Vterm、Treemacs、Dashboard、Consult 和 Apheleia 均未加载。不带参数的交互式启动若停在 `*scratch*`，会在安装了 Dashboard 时自动打开它。Orderless 随 Vertico 在 `after-init-hook` 载入，`nerd-icons` 可随 Doom Modeline 在同一阶段载入。空包启动验证了内置主题回退、空包目录和 `.gz`、TRAMP 文件名处理器。用 `*Messages*` 中的 `Emacs startup` 行查看本机数据。GUI、字体和首次编译成本会随环境变化。
 
 ## 常见问题
 
 - **主题或插件快捷键不可用**。缺少 `doom-themes` 时使用 `modus-vivendi-tinted`。运行 `M-x my/bootstrap-packages`，等待安装完成后重启。图标显示为空框时检查 Nerd Font 是否已安装，参见下两条。
 - **图标只显示左半边或被右侧裁切**。图标码位被映射到编程字体（0.6 em 步进宽度），字形墨迹超出步进宽度后由 Emacs 裁切。`my/setup-fonts` 会在每个图形 frame 上把 `my/nerd-icon-char-ranges`（私用区码位）前置映射到 `Symbols Nerd Font Mono`，并将 `nerd-icons-font-family` 指向该字体。用 `M-: (find-font (font-spec :family "Symbols Nerd Font Mono"))` 确认图标字体存在；缺失时会自动尝试补装或可手动安装。修改字体后重启，daemon 会话需要新 frame 才应用映射。
-- **图标字体首次自动下载**。图形会话启动时 `my/ensure-nerd-icon-font` 发现 `Symbols Nerd Font Mono` 缺失且 `nerd-icons` 已安装，会不询问地调用 `nerd-icons-install-fonts` 下载到 `~/Library/Fonts`，每个会话最多尝试一次。下载需要网络；离线或下载失败时只在 `*Messages*` 记录 `Nerd Font install skipped: ...` 并继续启动。字体已存在时该检查不加载 `nerd-icons`，下载成功后需要重启 Emacs 才能命中新字体；也可用 `brew install --cask font-symbols-nerd-font` 手动安装。
+- **图标字体首次自动下载**。交互式会话在初次设置或新建图形 frame 时检查字体。若 `Symbols Nerd Font Mono` 缺失且 `nerd-icons` 已安装，`my/ensure-nerd-icon-font` 会调用 `nerd-icons-install-fonts` 下载到 `~/Library/Fonts`，每个会话最多尝试一次。下载出错时在 `*Messages*` 中记录 `Nerd Font install skipped: ...`，然后继续启动。下载成功后会重新应用字体设置，如果当前进程仍找不到新字体，可重启 Emacs。也可用 `brew install --cask font-symbols-only-nerd-font` 手动安装。
 - **文件进入传统模式或 `prog-mode`**。运行 `M-x my/treesit-status` 检查语法库。Markdown 同时需要 `markdown` 和 `markdown-inline`，否则使用 `text-mode`。超出 `treesit-max-buffer-size` 的缓冲区也会回退。Emacs 在适用的语法自动安装路径上采用询问策略。
 - **保存后代码没有变整齐**。保存时自动格式化默认关闭。用 `C-c t f` 在当前缓冲区开启 `apheleia-mode`，或按 `Option+Shift+F` / `Cmd+K Cmd+F` 手动格式化；Go 缓冲区开启后仍只写盘一次。
-- **服务器或格式化器未启动**。在对应缓冲区用 `M-: (executable-find "工具名")` 检查 Emacs 的搜索路径。图形或 daemon 会话在 emacs-plus 未注入路径时可用 `exec-path-from-shell`。Eglot 连接可用 `M-x eglot` 检查。
+- **服务器或格式化器未启动**。在对应缓冲区用 `M-: (executable-find "工具名")` 检查 Emacs 的搜索路径。图形或 daemon 会话在 emacs-plus 未注入路径时可用 `exec-path-from-shell`。用 `M-x eglot` 手动连接服务器。
 - **Vterm 首次打开提示编译**。准备好本机编译依赖后同意提示，或运行 `M-x vterm-module-compile`。Vterm 默认底部侧窗占约 30% 高度，裸 `<escape>` 会传给终端。
 - **普通启动停在包安装**。检查启动环境中的 `EMACS_BOOTSTRAP`，正常使用时取消设置。若包已更新，刷新 quickstart 后再启动。

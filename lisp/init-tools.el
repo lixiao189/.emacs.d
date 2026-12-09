@@ -125,7 +125,7 @@
         t))))
 
 (defun my/diff-hl-refresh-window (frame)
-  "Update diff-hl when the selected window changes display type."
+  "Refresh diff-hl if its display style changes for FRAME's selected buffer."
   (when (eq frame (selected-frame))
     (with-current-buffer (window-buffer (frame-selected-window frame))
       (when (my/diff-hl-update-display)

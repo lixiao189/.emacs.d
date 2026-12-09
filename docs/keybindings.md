@@ -12,14 +12,14 @@
 | `Cmd+Shift+P`、`F1` | `M-x` |
 | `Cmd+O` | `find-file` |
 | `Cmd+N` | 新建空缓冲区 `untitled` |
-| `Cmd+S`、`Cmd+Shift+S`、`Option+Cmd+S` | 保存、另存为、保存所有缓冲区 |
-| `Cmd+Q` | 保存后关闭全部缓冲区并退出 |
+| `Cmd+S`、`Cmd+Shift+S`、`Option+Cmd+S` | 保存、另存为、询问是否保存有改动的缓冲区 |
+| `Cmd+Q` | 询问保存后退出 Emacs，或在客户端会话中结束客户端连接 |
 | `Cmd+,` | 打开本配置的 `init.el` |
 | `Cmd+\` | 向右分屏并选中新窗口 |
 | `Cmd+T`、`Cmd+W`、`Cmd+Shift+T` | 新建标签页、关闭标签页、恢复关闭的标签页 |
 | `Cmd+1` 至 `Cmd+9`、`Cmd+{` / `Cmd+}`、`Option+Cmd+←/→` | 选择第 N 个标签页、上一个/下一个标签页 |
 | `Option+Z` | 切换 `visual-line-mode` |
-| `Cmd+B`、`Cmd+Shift+E` | 打开 Treemacs、选中 Treemacs 窗口 |
+| `Cmd+B`、`Cmd+Shift+E` | 切换 Treemacs、选中 Treemacs 窗口 |
 | `Cmd+J`、`Ctrl+反引号`、`C-c t t` | 切换项目 Vterm |
 
 ## 编辑、行与选区
@@ -33,16 +33,16 @@
 | `Cmd+Return`、`Cmd+Shift+Return` | 在下方、上方插入保持缩进的新行 |
 | `Option+↑`、`Option+↓` | 上移、下移当前行或选区 |
 | `Option+Shift+↑`、`Option+Shift+↓` | 向上复制当前行或选区、向下复制（`duplicate-dwim`） |
-| `Cmd+]`、`Cmd+[` | 增加、减少一级缩进 |
-| `Cmd+/` | 注释或取消注释当前行（`comment-line`） |
-| `Option+Shift+A` | 用块注释包裹当前行或选区 |
+| `Cmd+]`、`Cmd+[` | 按当前缓冲区的 `tab-width` 增加或减少缩进 |
+| `Cmd+/` | 切换当前行或选区的注释（`comment-line`） |
+| `Option+Shift+A` | 按当前主模式支持的注释语法，以多行注释样式包裹当前行或选区 |
 | `Cmd+Backspace` | 删除光标到行首的内容 |
 | `Cmd+←`、`Cmd+→` | 移到首个非空白字符（再按一次到行首）、移到行尾 |
 | `Cmd+↑`、`Cmd+↓` | 缓冲区开头、缓冲区结尾 |
 | `Cmd+D` | 选中光标处的符号或单词 |
 | `Cmd+\|` | 跳到匹配的括号 |
 | `Cmd+=`、`Cmd+-`、`Cmd+0` | 增大、缩小、重置缓冲区字号 |
-| `Escape` | 补全弹窗内关闭弹窗；minibuffer 中中止递归编辑，有选区时取消选区，否则 `keyboard-quit` |
+| `Escape` | 补全弹窗内关闭弹窗。在 minibuffer 中中止递归编辑，在 Vterm 中传给终端，其余场景有选区时取消选区，否则执行 `keyboard-quit` |
 
 ## 搜索、替换与代码导航
 
@@ -55,12 +55,12 @@
 | `Option+Cmd+F` | `query-replace` |
 | `Cmd+Shift+H` | 项目级正则替换 |
 | `F12`、`Option+F12`、`Shift+F12` | 查找定义、在另一窗口查找定义、查找引用 |
-| `Cmd+F12` | Eglot 查找实现 |
+| `Cmd+F12` | Eglot 管理时查找实现 |
 | `Ctrl+-`、`Ctrl+Shift+-` | 返回上一处跳转、前进到下一处跳转（`xref-go-back` / `xref-go-forward`） |
 
 ## 代码补全
 
-在 Eglot 管理且支持 Corfu 弹窗的缓冲区，首个符号字符或语言服务器声明的触发串（例如 `.`、`::`、`->`）会在按键后立即发起异步请求，响应回来后弹出。弹窗打开时仍可输入：完整列表在同一字段内用现有候选本地收窄；不完整列表则先向服务器发送异步刷新，随后在同一 worker 内用现有候选本地过滤并立即展示。其余 Corfu 缓冲区沿用 0.25 秒延迟和两个字符的阈值。
+在 Eglot 管理且支持 Corfu 弹窗的缓冲区，尚无快照和弹窗时，普通符号输入在最后一次按键后等待 10 ms 再发出首轮异步请求。服务器声明的触发串（例如 `.`、`::`、`->`）和手动请求在命令返回后立即调度。弹窗打开后，追加输入或删除追加的字符时，可复用的完整列表在本地过滤。可复用的不完整列表先发送异步刷新，再用现有候选本地过滤。有可展示的候选时才弹出菜单。常规 Corfu 使用 0.25 秒延迟和两个字符的阈值。
 
 | 键 | 操作 |
 | --- | --- |
@@ -91,7 +91,7 @@
 | 键 | 操作 |
 | --- | --- |
 | `Cmd+K Cmd+I` | 显示光标处符号的文档（Eldoc Box，缺包时 `eldoc` 或 `describe-symbol`） |
-| `Cmd+K Cmd+F` | 格式化选区或整个缓冲区 |
+| `Cmd+K Cmd+F` | 有选区时尝试 Eglot 范围格式化，失败或未连接时缩进选区。无选区时走整缓冲区格式化 |
 | `Cmd+K Cmd+C` | 注释当前行或选区 |
 | `Cmd+K Cmd+U` | 取消注释当前行或选区 |
 
@@ -100,14 +100,14 @@
 | 键 | 操作 |
 | --- | --- |
 | `Cmd+.` | 代码操作：Eglot 代码操作，其次 `embark-dwim`，最后 `complete-symbol` |
-| `F2` | `eglot-rename` |
-| `Option+Shift+O` | `eglot-code-action-organize-imports` |
-| `Cmd+Shift+M` | 诊断列表（`consult-flymake`，缺包时 `flymake-show-buffer-diagnostics`） |
-| `F8`、`Shift+F8` | 下一条、上一条 Flymake 诊断 |
-| `Option+Shift+F` | 格式化整个缓冲区：Apheleia，其次 Eglot，最后 `indent-region`。Apheleia 在首次使用时才加载 |
+| `F2` | Eglot 管理时重命名（`eglot-rename`） |
+| `Option+Shift+O` | Eglot 管理时整理导入（`eglot-code-action-organize-imports`） |
+| `Cmd+Shift+M` | Flymake 开启时显示诊断列表（`consult-flymake`，缺包时 `flymake-show-buffer-diagnostics`） |
+| `F8`、`Shift+F8` | Flymake 开启时跳到下一条、上一条诊断 |
+| `Option+Shift+F` | 格式化整个缓冲区。优先使用已配置格式化器的 Apheleia，其次使用已连接的 Eglot，否则执行 `indent-region` |
 | `Ctrl+;` | `avy-goto-char-timer` 跳转 |
 
-保存时自动格式化默认关闭，保存只写盘。需要自动格式化时用 `C-c t f` 在当前缓冲区开启 `apheleia-mode`；Go 缓冲区由缓冲区局部的 `before-save-hook` 在内存中格式化，仍然只写盘一次。
+保存时自动格式化默认关闭。需要自动格式化时用 `C-c t f` 在当前缓冲区开启 `apheleia-mode`。访问本地文件且未缩窄的 Go 源码缓冲区在写盘前运行格式化器，随正常保存写盘一次。
 
 ## 保留的 Emacs `C-c` / `C-x` 前缀
 
@@ -116,7 +116,7 @@
 | `C-c c a` / `O` / `r` / `f` | Eglot 代码操作、整理导入、重命名、格式化缓冲区 |
 | `C-c c d` / `R` / `i` / `t` | 查找定义、引用、实现、类型定义 |
 | `C-c c I` / `x` | 切换 Eglot inlay hints、重连服务器 |
-| `C-c c n` / `p` / `e` | 下一条、上一条 Flymake 诊断，当前缓冲区诊断列表 |
+| `C-c c n` / `p` / `e` | 下一条、上一条 Flymake 诊断，当前缓冲区诊断列表（随 Flymake 启用） |
 | `C-c c h` | `eldoc-box-help-at-point` |
 | `C-c c F`、`C-c t f` | 用 Apheleia 手动格式化当前缓冲区、切换当前缓冲区的保存自动格式化（`apheleia-mode`） |
 | `C-c c o` | C/C++ 头文件与源文件互跳（`ff-find-other-file`） |
@@ -125,9 +125,9 @@
 | `C-c g d`、`C-c g f` | Magit 命令菜单、文件菜单 |
 | `C-c g n` / `p` / `r` / `s` / `=` | 下一处、上一处改动，还原改动，暂存改动，查看改动块 |
 | `C-c t t`、`C-c t c` | 切换 Vterm、按当前目录打开 Vterm |
-| `C-c o p`、`C-c o P` | 打开 Treemacs、选中 Treemacs 窗口 |
+| `C-c o p`、`C-c o P` | 切换 Treemacs、选中 Treemacs 窗口 |
 | `C-x p f` / `b` / `c` | 项目内查找文件、项目缓冲区、项目编译 |
-| `C-x p` 菜单 `f` / `g` / `m` / `t` / `d` | 查找文件、ripgrep 搜索、Magit 状态、Vterm、Dired |
+| `C-x p p`，选项目后按 `f` / `g` / `m` / `t` / `d` | 在所选项目中查找文件、用 Consult 做 ripgrep 搜索、打开 Magit 状态、Vterm 或 Dired |
 | `C-x b`、`C-x 4 b`、`C-x p b` | `consult-buffer`、另一窗口版本、项目缓冲区 |
 | `M-g g` / `i` / `I` / `f` | 跳转行、`consult-imenu`、多缓冲区 imenu、`consult-flymake` |
 | `M-s l` / `L` / `r` | `consult-line`、`consult-line-multi`、`consult-ripgrep` |
@@ -137,7 +137,7 @@
 
 ## 缺包回退
 
-未安装的插件不会定义自己的绑定（`Cmd+J`、`Cmd+B`、`Cmd+Shift+E`、`C-c c …`、`C-c g …`、`C-c t …` 等仅在对应包存在时生效）。`init-editor.el` 中的关键入口保留内置回退：
+Vterm Toggle、Treemacs、Magit、Diff-hl、Apheleia 等第三方包的专用键位只在对应包可用时注册。`C-c c` 等前缀也包含 Eglot、Flymake、C/C++ 主模式提供的内置绑定。下表列出带回退的入口。
 
 | 键 | 首选命令 | 缺包回退 |
 | --- | --- | --- |
@@ -145,7 +145,7 @@
 | `Cmd+F` | `consult-line` | `isearch-forward` |
 | `Cmd+Shift+F` | `consult-ripgrep` | `project-find-regexp` |
 | `Cmd+Shift+O` | `consult-imenu` | `imenu` |
-| `Cmd+Shift+M` | `consult-flymake` | `flymake-show-buffer-diagnostics` |
+| `Cmd+Shift+M`（Flymake 开启时） | `consult-flymake` | `flymake-show-buffer-diagnostics` |
 | `Cmd+.` | `eglot-code-actions` | `embark-dwim`，再退到 `complete-symbol` |
 | `Cmd+K Cmd+I` | `eldoc-box-help-at-point` | `eldoc-print-current-symbol-info` 或 `describe-symbol` |
 | `Option+Shift+F` | `apheleia-format-buffer` | `eglot-format-buffer`，再退到 `indent-region` |

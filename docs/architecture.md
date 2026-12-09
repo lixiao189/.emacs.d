@@ -33,6 +33,6 @@ flowchart LR
     T --> E
 ```
 
-只有缓冲区同时由 Eglot 管理并接入 Corfu 补全时，配置才加载 `init-eglot-corfu`。该入口统一管理会话状态、请求调度、过期响应、Corfu 弹窗和 CAPF 降级。本地 hook 的安装与清理共享定义。`init-eglot-corfu-eglot` 封装 Eglot 与 jsonrpc 的协议操作及接口检查。`init-eglot-corfu-txn` 根据请求时的范围验证并应用显式确认的主编辑和附加编辑，回滚由桥接入口的原子修改组负责。
+缓冲区同时由 Eglot 管理并使用 Corfu 的 `completion-in-region-function` 时，`my/eglot-setup-capf` 才加载 `init-eglot-corfu`。该入口检查服务器补全能力与依赖包接口，并管理会话状态、请求调度、过期响应、Corfu 弹窗和 CAPF 降级。本地 hook 的安装与清理共享定义。`init-eglot-corfu-eglot` 封装 Eglot 与 jsonrpc 的协议操作及接口检查。`init-eglot-corfu-txn` 根据请求时的范围验证并应用显式确认的主编辑和附加编辑，回滚由桥接入口的原子修改组负责。
 
 新增行为时，先在负责该行为的模块里实现并验证。修改跨边界约定时，增加覆盖调用两端的场景。日后审计提交时，分别记录功能目的、运行时文件和测试文档范围，多条独立故障链路可以单独评审。补全边界的运行时验收见[修改后的验证](verification.md#异步补全回归)。

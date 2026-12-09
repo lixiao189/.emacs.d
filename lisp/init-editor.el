@@ -4,9 +4,8 @@
 
 ;; `init-core' maps the macOS Command key to `super' and the Option key
 ;; to `meta', so the bindings here read as Cmd+X ("s-x") and Option+X
-;; ("M-x").  Optional packages are looked up at call time; every binding
-;; falls back to a built-in command so a package-less, offline start
-;; keeps a complete editing environment.
+;; ("M-x").  Search, navigation, and formatting entry points have
+;; built-in fallbacks.  The Avy binding is registered when Avy is available.
 
 ;;; Code:
 
@@ -122,7 +121,7 @@
     (comment-line 1)))
 
 (defun my/comment-block ()
-  "Wrap the current line or region in a single block comment."
+  "Comment the current line or region using the mode's multi-line style."
   (interactive)
   (let ((comment-style 'multi-line))
     (comment-region (if (use-region-p) (region-beginning) (line-beginning-position))
@@ -364,7 +363,7 @@ A positive ARG moves the lines down and a negative ARG moves them up."
     (my/format-buffer)))
 
 (defun my/code-action ()
-  "Offer the code action at point, falling back to `embark-dwim'."
+  "Run the Eglot code action menu, `embark-dwim', or `complete-symbol'."
   (interactive)
   (cond ((and (fboundp 'eglot-managed-p) (eglot-managed-p))
          (call-interactively #'eglot-code-actions))
