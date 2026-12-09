@@ -9,6 +9,7 @@
 
 ;;; Code:
 
+(require 'seq)
 (require 'use-package)
 
 (declare-function apheleia-format-buffer "apheleia" (&optional callback))
@@ -305,10 +306,23 @@ A positive ARG moves the lines down and a negative ARG moves them up."
   (interactive)
   (isearch-forward-symbol-at-point -1))
 
+(defun my/confirm-close-untitled-buffer ()
+  "Confirm before discarding unsaved text in the current untitled buffer."
+  (or buffer-file-name
+      (not (buffer-modified-p))
+      (yes-or-no-p (format "Discard unsaved text in %s? " (buffer-name)))))
+
 (defun my/new-empty-buffer ()
   "Switch to a new empty buffer."
   (interactive)
-  (switch-to-buffer (generate-new-buffer "untitled")))
+  (switch-to-buffer (generate-new-buffer "untitled"))
+  (add-hook 'kill-buffer-query-functions #'my/confirm-close-untitled-buffer nil t))
+
+(defun my/editor-buffer-p (buffer)
+  "Return non-nil if BUFFER visits a file or is a new editor buffer."
+  (or (buffer-file-name buffer)
+      (memq #'my/confirm-close-untitled-buffer
+            (buffer-local-value 'kill-buffer-query-functions buffer))))
 
 (defun my/open-init-file ()
   "Open this configuration's init.el."
@@ -320,6 +334,40 @@ A positive ARG moves the lines down and a negative ARG moves them up."
   (interactive)
   (split-window-right)
   (other-window 1))
+
+(declare-function ns-do-hide-emacs "ns-win" ())
+
+(defun my/close-frame ()
+  "Close the selected frame, hiding Emacs if it has its last NS frame."
+  (let ((frame (selected-frame)))
+    (if (and (eq window-system 'ns)
+             (not (daemonp))
+             (not (frame-parameter frame 'client))
+             ;; Popup child frames can outlive the last visible NS window.
+             (not (seq-some
+                   (lambda (other)
+                     (and (not (eq other frame))
+                          (eq (frame-terminal other) (frame-terminal frame))
+                          (frame-visible-p other)
+                          (not (frame-parameter other 'parent-frame))
+                          (not (frame-parameter other 'delete-before))))
+                   (frame-list))))
+        (ns-do-hide-emacs)
+      (delete-frame frame))))
+
+(defun my/close-split-buffer-or-frame ()
+  "Close the selected split, editor buffer, or frame in that order."
+  (interactive)
+  (let* ((window (selected-window))
+         (buffer (window-buffer window)))
+    (cond
+     ((eq (window-deletable-p window) t) (delete-window window))
+     ((my/editor-buffer-p buffer)
+      (if (delq window (get-buffer-window-list buffer nil t))
+          (switch-to-prev-buffer window 'bury)
+        (kill-buffer buffer)))
+     ((eq window (window-main-window)) (my/close-frame))
+     (t (user-error "Cannot close this window")))))
 
 (defun my/reset-text-scale ()
   "Reset the text scale of the current buffer."
@@ -429,6 +477,7 @@ A positive ARG moves the lines down and a negative ARG moves them up."
 (keymap-global-set "s-S" #'write-file)
 (keymap-global-set "M-s-s" #'save-some-buffers)
 (keymap-global-set "s-q" #'save-buffers-kill-terminal)
+(keymap-global-set "s-w" #'my/close-split-buffer-or-frame)
 (keymap-global-set "s-," #'my/open-init-file)
 (keymap-global-set "s-\\" #'my/split-window-right-and-focus)
 (keymap-global-set "M-z" #'visual-line-mode)

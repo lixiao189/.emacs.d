@@ -1,6 +1,6 @@
 # Emacs 31 macOS 开发配置
 
-面向 macOS 的模块化 Emacs 31 配置：内置 Project、Tab Bar、Tree-sitter 和 Flymake 打底，LSP Mode 提供语言服务，Corfu 展示缓冲区补全。quickstart、启动期 GC 调整与按需加载缩短冷启动，编辑键位对齐 macOS 版 VS Code（`Cmd` 家族、`Cmd+K` 前缀、`Cmd`+鼠标左键跳转定义），同时保留 `C-c` / `C-x` 前缀。
+面向 macOS 的模块化 Emacs 31 配置：内置 Project、Tree-sitter 和 Flymake 打底，LSP Mode 提供语言服务，Corfu 展示缓冲区补全，Centaur Tabs 用 Nerd Icons 显示文件标签。quickstart、启动期 GC 调整与按需加载缩短冷启动，编辑键位对齐 macOS 版 VS Code（`Cmd` 家族、`Cmd+K` 前缀、`Cmd`+鼠标左键跳转定义），同时保留 `C-c` / `C-x` 前缀。
 
 ## 目录结构
 
@@ -39,9 +39,10 @@
 | `Cmd+左键`（`Cmd+Option+左键` / `Cmd+Shift+左键`） | 跳转定义 / 另一窗口跳转定义 / 查找引用 |
 | `Cmd+F` / `Cmd+Shift+F` | 搜索当前缓冲区 / 项目 ripgrep 搜索 |
 | `Cmd+S` / `Cmd+Z` / `Cmd+/` | 保存 / 撤销 / 切换当前行或选区的注释 |
-| `Cmd+J` / `Cmd+B` / `Cmd+T` | 切换终端 / 切换文件树 / 新建标签页 |
+| `Cmd+J` / `Cmd+B` | 切换终端 / 切换文件树 |
+| `Cmd+W` | 优先关闭分屏，单编辑区时关闭当前标签 |
 
-其余键位（编辑、行操作、`Cmd+K` 前缀、LSP、诊断、`C-c` / `C-x` 前缀）见 [`docs/keybindings.md`](docs/keybindings.md)。
+其余键位（编辑、行操作、`Cmd+K` 前缀、LSP、诊断、`C-c` / `C-x` 前缀）见 [`docs/keybindings.md`](docs/keybindings.md)。用 `C-x d` 打开目录，常见操作见 [Dired 文件管理](docs/keybindings.md#dired-文件管理)。
 
 ## 文档
 

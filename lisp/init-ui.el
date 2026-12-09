@@ -103,7 +103,10 @@ failures such as an offline network."
    '(tab-bar-tab ((t (:background "#292e42" :foreground "#c0caf5" :weight semi-bold
                       :box (:line-width (6 . 4) :color "#292e42")))) t)
    '(tab-bar-tab-inactive ((t (:background "#1a1b26" :foreground "#a9b1d6" :weight normal
-                               :box (:line-width (6 . 4) :color "#1a1b26")))) t)))
+                               :box (:line-width (6 . 4) :color "#1a1b26")))) t)
+   '(centaur-tabs-selected-modified ((t (:inherit centaur-tabs-selected))))
+   '(centaur-tabs-unselected-modified ((t (:inherit centaur-tabs-unselected))))
+   '(centaur-tabs-active-bar-face ((t (:background "#7aa2f7"))))))
 
 (unless (memq 'doom-tokyo-night custom-enabled-themes)
   (load-theme 'modus-vivendi-tinted t))
@@ -131,32 +134,64 @@ failures such as an offline network."
         doom-modeline-vcs-max-length 20
         doom-modeline-env-version nil))
 
+;;; File-buffer tabs
+
+(declare-function centaur-tabs-mode "centaur-tabs" (&optional arg))
+(declare-function centaur-tabs-current-tabset "centaur-tabs-functions" (&optional update))
+(declare-function centaur-tabs-select-visible-tab "centaur-tabs-interactive" ())
+(declare-function centaur-tabs-backward-tab "centaur-tabs-functions" ())
+(declare-function centaur-tabs-forward-tab "centaur-tabs-functions" ())
+(declare-function my/editor-buffer-p "init-editor" (buffer))
+
+(defun my/centaur-tabs-buffer-list ()
+  "Return file buffers and new editor buffers for Centaur Tabs."
+  (seq-filter #'my/editor-buffer-p (buffer-list)))
+
+(defun my/start-centaur-tabs ()
+  "Enable Centaur Tabs when opening the first editor buffer."
+  (unless (bound-and-true-p centaur-tabs-mode)
+    (when (require 'centaur-tabs nil t)
+      (centaur-tabs-mode 1))))
+
+(defun my/select-centaur-tab ()
+  "Select a visible editor tab even when redisplay is pending."
+  (interactive)
+  (when (centaur-tabs-current-tabset t)
+    (centaur-tabs-select-visible-tab)))
+
+(use-package centaur-tabs
+  :if (or (locate-library "centaur-tabs") use-package-always-ensure)
+  :hook (find-file . my/start-centaur-tabs)
+  :init
+  (advice-add 'my/new-empty-buffer :after #'my/start-centaur-tabs)
+  (setq centaur-tabs-style "bar"
+        centaur-tabs-height 26
+        centaur-tabs-set-bar 'left
+        centaur-tabs-set-modified-marker t
+        centaur-tabs-show-new-tab-button nil
+        centaur-tabs-cycle-scope 'tabs
+        centaur-tabs-buffer-list-function #'my/centaur-tabs-buffer-list
+        centaur-tabs-buffer-groups-function (lambda () '("Editor")))
+  :config
+  (when (require 'nerd-icons nil t)
+    (setq centaur-tabs-set-icons t
+          centaur-tabs-icon-type 'nerd-icons))
+  (dolist (i (number-sequence 1 9))
+    (keymap-set centaur-tabs-mode-map (format "s-%d" i) #'my/select-centaur-tab))
+  (keymap-set centaur-tabs-mode-map "s-{" #'centaur-tabs-backward-tab)
+  (keymap-set centaur-tabs-mode-map "s-}" #'centaur-tabs-forward-tab)
+  (keymap-set centaur-tabs-mode-map "M-s-<left>" #'centaur-tabs-backward-tab)
+  (keymap-set centaur-tabs-mode-map "M-s-<right>" #'centaur-tabs-forward-tab))
+
 (use-package tab-bar
   :ensure nil
-  :hook ((after-init . tab-bar-mode)
-         (after-init . tab-bar-history-mode))
+  :hook (after-init . tab-bar-history-mode)
   :init
-  (setq tab-bar-show t
-        tab-bar-tab-hints t
-        tab-bar-close-button-show nil
-        tab-bar-auto-width nil
-        tab-bar-format '(tab-bar-format-tabs tab-bar-separator))
+  ;; Centaur Tabs owns the visible strip; keep the frame tab bar hidden while
+  ;; leaving its window-configuration workspaces reachable through `C-x t'.
+  (setq tab-bar-show nil)
   :bind (("s-t" . tab-new)
-         ("s-T" . tab-undo)
-         ("s-w" . tab-close)
-         ("s-{" . tab-previous)
-         ("s-}" . tab-next)
-         ("M-s-<left>" . tab-previous)
-         ("M-s-<right>" . tab-next)
-         ("s-1" . tab-bar-select-tab)
-         ("s-2" . tab-bar-select-tab)
-         ("s-3" . tab-bar-select-tab)
-         ("s-4" . tab-bar-select-tab)
-         ("s-5" . tab-bar-select-tab)
-         ("s-6" . tab-bar-select-tab)
-         ("s-7" . tab-bar-select-tab)
-         ("s-8" . tab-bar-select-tab)
-         ("s-9" . tab-bar-select-tab)))
+         ("s-T" . tab-undo)))
 
 (declare-function dashboard-open "dashboard")
 (declare-function dashboard-resize-on-hook "dashboard")
