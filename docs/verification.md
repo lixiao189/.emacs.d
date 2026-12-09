@@ -135,8 +135,8 @@ batch 探针测量按键、发包及预计算交接成本。按键路径 p95 不
 - 确认保存不自动格式化：未开 `apheleia-mode` 时保存 C/C++/Python/Go/Rust 文件，磁盘内容与缓冲区一致；`M-x apheleia-mode` 或 `C-c t f` 开启后，Go 缓冲区仍走缓冲区局部 `before-save-hook` 且只写盘一次。
 - 在 Rust workspace 成员中格式化，确认 `rustfmt` 使用离线 Cargo metadata 解析出的 edition。
 - 绑定变更后按 [`keybindings.md`](keybindings.md) 抽查 `Cmd` 键、`Cmd+K` 前缀与 Cmd+鼠标左键跳转。
-- 字体或图标变更后，先在图形会话中确认正文字体命中系统自带字体：`(font-get (find-font (font-spec :family "SF Mono")) :family)` 与 `Menlo` 至少一项非 nil，`(find-font (font-spec :family "PingFang SC"))` 非 nil，且 `(face-attribute 'default :family)` 等于命中的编程字体。
-- 确认图标完整显示：图标码位的 `string-pixel-width` 应等于图标字体的 1 em 步进宽度，而不是编程字体的 0.6 em。下面的检查在图形会话中应输出 `t`。
+- 字体或图标变更后，在图形会话里检查默认 face 的 family 与 `(my/code-font-family)` 一致。安装了 `Maple Mono NF CN` 时，ASCII 和中文 `han` 字形均由它渲染。缺失时确认正文命中 `SF Mono` 或 `Menlo`，中文命中 `PingFang SC`。在新建的图形 frame 上复查，可用 `(font-get (font-at (point)) :family)` 检查光标下的字形。
+- 使用 `string-pixel-width` 检查图标。图标的 1 em 步进宽度应大于正文 ASCII 字符的步进宽度。下面的检查在图形会话中应输出 `t`。
 
   ```elisp
   (let* ((fr (selected-frame))

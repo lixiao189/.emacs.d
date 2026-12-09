@@ -2,17 +2,15 @@
 
 (require 'seq)
 
-;; The body font ships with macOS, so no extra cask is required.  Programming
-;; fonts keep a narrow advance for icons, and Emacs clips every glyph to its
-;; advance, so icon-only Nerd Fonts must render the icon codepoints instead.
-(defconst my/code-font-candidates
-  '("SF Mono" "Menlo")
-  "macOS system monospace families, best candidate first.
+(defconst my/maple-font-family "Maple Mono NF CN"
+  "Preferred family for both monospace text and Chinese characters.")
 
-Both ship with the system, so the body font has no package dependency.")
+(defconst my/code-font-candidates
+  (list my/maple-font-family "SF Mono" "Menlo")
+  "Preferred monospace family followed by macOS fallbacks.")
 
 (defconst my/chinese-font-family "PingFang SC"
-  "Chinese font family that completes the monospace body font.")
+  "Chinese fallback when Maple Mono NF CN is unavailable.")
 
 (defconst my/nerd-icon-font-family "Symbols Nerd Font Mono"
   "Icon-only Nerd Font family that `nerd-icons' installs and uses.
@@ -56,16 +54,18 @@ graphical frame existed therefore stay unclipped as well."
   (let ((frame (or frame (selected-frame))))
     (when (display-graphic-p frame)
       (with-selected-frame frame
-        (let ((family (my/code-font-family frame)))
+        (let* ((family (my/code-font-family frame))
+               (han-family (if (equal family my/maple-font-family)
+                               family
+                             my/chinese-font-family)))
           (when family
             (dolist (face '(default fixed-pitch))
               (set-face-attribute face frame :family family :height 140)))
           (when (find-font (font-spec :family my/nerd-icon-font-family) frame)
             (setq nerd-icons-font-family my/nerd-icon-font-family)
             (my/apply-icon-fontset frame my/nerd-icon-font-family))
-          (when (find-font (font-spec :family my/chinese-font-family) frame)
-            (set-fontset-font t 'han
-                              (font-spec :family my/chinese-font-family) frame)))))))
+          (when (find-font (font-spec :family han-family) frame)
+            (set-fontset-font t 'han (font-spec :family han-family) frame)))))))
 
 (defvar my/nerd-font-install-attempted nil
   "Non-nil once this session tried to install the icon fonts.")

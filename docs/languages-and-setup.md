@@ -5,8 +5,8 @@
 ## 环境依赖
 
 - Homebrew tap `d12frosted/emacs-plus` 的 `emacs-plus@31`，目标版本 GNU Emacs 31.1，包含 `NATIVE_COMP`、`TREE_SITTER`、`MODULES` 和 `NS`。
-- GUI 正文字体使用 macOS 系统自带的 `SF Mono`，缺失时回退 `Menlo`，字号 14 pt，不依赖额外字体包。中文字符集 `han` 用系统自带的 `PingFang SC` 补齐，两款都缺失时沿用 Emacs 默认等宽字体与默认中文字形。
-- Nerd Font 图标统一使用只含图标的 `Symbols Nerd Font Mono` 渲染。该字体缺失时，交互式图形会话会在 `nerd-icons` 已安装的前提下自动调用 `nerd-icons-install-fonts` 下载到 `~/Library/Fonts`，详见常见问题“图标字体首次自动下载”；也可用 `brew install --cask font-symbols-nerd-font` 手动安装。正文编程字体不带图标字形，即使回退到自带图标字形的编程字体，其 0.6 em 步进宽度也会被 Emacs 用于裁切，所以图标必须由步进宽度为 1 em 的图标字体绘制。
+- GUI 正文和中文首选 `Maple Mono NF CN`，正文字号 14 pt。缺失时，正文依次回退到 macOS 自带的 `SF Mono`、`Menlo`，中文使用 `PingFang SC`。系统候选也缺失时，由 Emacs 使用默认字体。
+- Nerd Font 图标统一使用只含图标的 `Symbols Nerd Font Mono` 渲染。该字体缺失时，交互式图形会话会在 `nerd-icons` 已安装的前提下自动调用 `nerd-icons-install-fonts` 下载到 `~/Library/Fonts`，详见常见问题“图标字体首次自动下载”。也可用 `brew install --cask font-symbols-nerd-font` 手动安装。图标字体提供 1 em 的步进宽度，避免图标被正文的窄字符格裁切。
 - `rg` 用于 Consult 内容搜索，`fd` 用于 `consult-fd`，`git` 用于版本控制与拉取语法源码。安装语法库需要 C/C++ 工具链，macOS 可用 Xcode Command Line Tools。`cmake`、`libtool` 用于 Vterm 模块构建。
 - LSP 和格式化工具按语言安装。C/C++ 使用 `clangd`、`clang-format`，Python 使用 `ty`、`ruff`，Go 使用 `gopls`、`goimports` 和 Go 工具链提供的 `gofmt`，Rust 使用 `rust-analyzer`、`rustfmt` 和 Cargo，运行 Clippy 还需 `clippy` 组件。
 
