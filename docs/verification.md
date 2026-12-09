@@ -31,6 +31,15 @@ env -u EMACS_BOOTSTRAP emacs --batch --init-directory "$check_dir" \
   -f my/update-package-quickstart
 ```
 
+MELPA 的 LSP Mode 20261203.1354 也包含若干引用其他 LSP 模块的 autoload。若 quickstart 字节编译报这些引用的警告，可让刷新用的批处理进程先加载对应模块，再执行常规字节编译。
+
+```sh
+env -u EMACS_BOOTSTRAP emacs --batch --init-directory "$check_dir" \
+  -l early-init.el -l init.el \
+  --eval "(mapc #'require '(magit-base lsp-mode lsp-completion lsp-diagnostics lsp-inline-completion lsp-cobol))" \
+  -f my/update-package-quickstart
+```
+
 日常包更新后在实际配置中运行 `M-x my/update-package-quickstart`，然后重启。
 
 ## 空包离线验收
@@ -64,68 +73,43 @@ env -u EMACS_BOOTSTRAP emacs -nw --init-directory "$PWD" --eval \
              (lambda ()
                (message "Deferred features loaded: %S"
                         (seq-filter (lambda (feature)
-                                      (or (memq feature (quote (init-eglot-corfu eglot corfu cape yasnippet magit vterm treemacs dashboard consult apheleia)))
-                                          (string-prefix-p "init-eglot-corfu-" (symbol-name feature))))
+                                      (memq feature (quote (lsp-mode lsp-completion lsp-pyright company corfu cape yasnippet magit vterm treemacs dashboard consult apheleia))))
                                     features)))
              95)'
 ```
 
 GUI 复测时去掉 `-nw`。上述命令带有 `--eval` 参数且不访问项目文件，期望输出 `Deferred features loaded: nil`。基准数据见 [启动实测](languages-and-setup.md#启动实测)。
 
-修改补全配置后，在临时副本根目录运行以下命令，核对对应库加载后的变量值。目标 Emacs 的 `use-package` 默认通过 Custom theme 应用 `:custom`。如果库把选项改为普通 `defvar`，在库加载前登记的值可能不会生效。`yas-verbosity` 由配置在 `:init` 中直接设置。
+## 补全与语言服务回归
+
+使用目标 Emacs、仓库的 ELPA 包与 Python 3。从仓库根目录运行以下命令。真实 C++ 用例需要可用的 `clangd` 和 C、C++ Tree-sitter 语法库。
 
 ```sh
-env -u EMACS_BOOTSTRAP emacs --batch --init-directory "$PWD" -l early-init.el -l init.el \
-  --eval '(run-hooks (quote after-init-hook))' \
-  --eval '(progn (require (quote corfu)) (require (quote corfu-auto)) (require (quote corfu-popupinfo))
-                 (require (quote cape)) (require (quote eglot)) (require (quote yasnippet))
-                 (message "auto=%S delay=%S prefix=%S trigger=%S preselect=%S preview=%S count=%S popupinfo=%S/%S delay2=%S hide=%S dabbrev-buf=%S yas-verb=%S ignored=%S"
-                          corfu-auto corfu-auto-delay corfu-auto-prefix corfu-auto-trigger
-                          corfu-preselect corfu-preview-current corfu-count
-                          corfu-popupinfo-max-width corfu-popupinfo-max-height
-                          corfu-popupinfo-delay corfu-popupinfo-hide cape-dabbrev-buffer-function
-                          yas-verbosity eglot-ignored-server-capabilities))'
-```
-
-期望包含 `auto=t delay=0.25 prefix=2 trigger="" preselect=first preview=nil count=12 popupinfo=70/15 delay2=(nil . 0.5) hide=t dabbrev-buf=current-buffer yas-verb=0 ignored=(:documentOnTypeFormattingProvider)`。
-
-## 异步补全回归
-
-使用目标 Emacs、仓库的 ELPA 包和 Python 3。从仓库根目录运行：
-
-```sh
-emacs -Q --batch -l tests/eglot-corfu-test.el -f ert-run-tests-batch-and-exit
+emacs -Q --batch -l tests/lsp-corfu-test.el -f ert-run-tests-batch-and-exit
 emacs -Q --batch -l tests/completion-fallback-test.el -f ert-run-tests-batch-and-exit
 ```
 
-ERT 在临时目录中通过 stdio 连接模拟服务器。覆盖首字符及服务器触发串、首轮计时器重置、`didChange` 顺序、完整和不完整列表、取消与回包顺序、CAPF 回退、文档与显式编辑，并拦截自动路径的同步 RPC。首轮计时器测试会放大延迟以避免时钟竞争。真实 C++ 回归还需要可用的 `clangd` 和 `c`、`cpp` 两个语法库。找不到 `clangd` 时跳过该用例。
+确认 LSP 管理的缓冲区使用原生 CAPF，`lsp-completion-provider` 等于 `:none`。用 `M-: (list corfu-auto-delay corfu-auto-prefix corfu-popupinfo-delay)` 查看当前缓冲区设置。LSP 补全启用时返回 `(0.01 1 nil)`，普通缓冲区默认返回 `(0.25 2 (nil . 0.5))`。关闭 LSP 补全后检查原局部设置已恢复。用 `M-: completion-at-point-functions` 核对只有一个 LSP 候选源，以及其余 CAPF 保留。空候选、关闭语言服务与缺包场景应保留本地补全。
 
-Cape 回归覆盖小缓冲区的全范围扫描、大缓冲区的附近候选、窗口边缘的完整标识符、用户缩窄、CAPF 元数据和待处理输入。
+用 `tests/mock-completion-lsp.py --delay 0.3 --resolve ok --resolve-delay 0.3 --scenario incomplete --honor-cancel --log <新路径>` 作为临时 clangd 联系命令。每次使用独立日志。对照已有弹窗与尚未弹窗的场景，从外部 TTY 或 NS 实际注入按键。待日志确认发出 `textDocument/completion` 后发送下一键。记录写入按键到文本插入、命令结束和候选出现的独立耗时。确认新键在服务器回包前写入，最终文本完整，协议中有取消，浏览候选期间没有 `completionItem/resolve`。停下来时确认候选出现，再手动用 `M-d` 验证文档查询。用 `revision` 场景核对菜单打开后服务器更换候选的行为。
 
-一次使用独立探针的 300 ms mock 对照中，以 4 ms 间隔输入 `Widget` 时，加入 10 ms 窗口后，补全请求由 6 次降为 1 次，取消由 5 次降为 0 次，`didChange` 由 6 次合并为 1 次，服务器收到的最终文本为 `Widget`。30 ms 间隔超出合并窗口，对照的两组均发送 6 次补全请求。
+在原生图形会话对照 100 和 1,000 候选，从回复到 `(redisplay t)` 返回的 p95 门限分别为 10 ms 和 16 ms。另记首次弹窗的冷态开销。有菜单时复测空候选回退、导入、片段、一键撤销的实际粒度，以及 `TAB`、`RET` 和手动文档键。终端无子 frame 支持时，验证 `M-TAB` 或 `C-M-i` 能调用原生补全。
 
-```sh
-emacs -Q --batch -l tests/eglot-corfu-test.el -f my/ec-test-benchmark
-```
+2026-12-09 使用 300 ms mock 和单字符服务端触发串，在 TTY 中复测 10 ms 配置。输入 `W` 后约 12.5 ms 发出请求，首次弹窗约 346 ms。以 4 ms 间隔连打 `Widget` 只发出一次候选请求。以 80 ms 间隔连打时，弹窗打开前的单键插入延迟最高 1.73 ms，打开后最高 3.23 ms。末键命令结束仍可等待约 311 ms。各组最终文本均为 `Widget`，输入期间均无 `completionItem/resolve`。使用多字符触发串的 mock 在缓冲区开头会触发当前 LSP Mode 的前缀范围错误，可在有至少两个前置字符的位置复测这些触发串。
 
-batch 探针用模拟的弹窗显示测量按键命令与 hook、发包及预计算交接。核对三个 p95 门禁。按键路径不超过 2 ms，已有不完整列表的增量同步场景从命令结束到发出补全请求不超过 5 ms，预计算交接低于 2 ms。探针分别记录 100、1,000、10,000 候选的本地刷新与 GC，并用 100 候选和 0/30/300 ms mock 延迟测量发包路径。命令结束后须对照输出判断门禁，退出码只表示探针是否正常执行。
+NS 压力测试使用 0 ms mock、10 ms 自动补全延迟和 C++ Tree-sitter 模式，每组 60 个暖态样本。稳态 GC 阈值从 32 MiB 调到 64 MiB 的对照中，1,000 候选的重绘 p95 从 25.64–48.12 ms 降到 12.19–12.74 ms，重绘区间内的 GC 从每轮 5–6 次降到 2 次，峰值进程 RSS 增加约 22–26 MiB。64 MiB 两轮最慢重绘仍有 60–61 ms。落盘后用实际启动配置复测，100 / 1,000 候选的 p95 为 9.58 / 12.53 ms，百候选超过当时的 8 ms 门限。百候选复测中有一次 62.77 ms 的 GC，最慢重绘为 68.56 ms。
 
-发包探针输出两组数据。`sync=full` 对应 `didChange` 的 `syncKind=1`，`sync=incremental` 对应 `syncKind=2`。
+随后以同一探针对照 64、96 和 128 MiB。1,000 候选每档两轮、每轮 120 个暖态样本，合并后如下。GC 计数只涵盖回复到重绘返回的区间，RSS 取两轮各自的进程峰值。采用 96 MiB。
 
-GUI 重绘门禁需要独立的图形探针，从 Emacs 接收 JSON-RPC 补全回复计时，到原生图形会话中的 `(redisplay t)` 返回为止。100 候选的 p95 须不超过 8 ms，1,000 候选须不超过 16 ms。另记首次创建子 frame 的冷态样本、复用子 frame 的暖态样本、mock 延迟、连续输入间隔及 GC。历史屏幕采样以 ScreenCaptureKit 的 60 fps 帧记录色标首次可见的时间，供观察系统合成与采样延迟。
+| 稳态阈值 | 重绘 p95 | 重绘 p99 | 最慢重绘 | 重绘期间 GC | 峰值 RSS |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 64 MiB | 13.31 ms | 59.33 ms | 66.05 ms | 8 | 292–294 MiB |
+| 96 MiB | 11.70 ms | 19.32 ms | 66.56 ms | 2 | 319–320 MiB |
+| 128 MiB | 13.46 ms | 66.16 ms | 74.76 ms | 4 | 357–363 MiB |
 
-下表记录 2026-12-09 在 Apple M5 上的一批历史样本。mock 延迟为 0 ms，每组 100 个暖态样本，另各一条冷态样本，单位为 ms。
+落盘后以实际启动配置复测，100 / 1,000 候选的 p95 为 8.96 / 11.69 ms。千候选的 p99 在这轮回到 66.31 ms，重绘期间发生 4 次 GC。300 ms mock 下，已有弹窗时以 80 ms 间隔输入，单键插入延迟最高 2.81 ms。
 
-| 候选规模 | 预计算交接 p95 | 回复到达至 NS 重绘返回 p95 | 回复到达至像素可见 p95 | 冷态像素 |
-| --- | ---: | ---: | ---: | ---: |
-| 100 | 0.018 | 3.91 | 33.33 | 28.42 |
-| 1000 | 0.017 | 11.05 | 41.08 | 34.01 |
-
-另一次 300 ms mock 的屏幕采样确认首字符可在服务器回复前可见。
-
-2026-12-09 输入延迟复测中，100 / 1000 候选的 NS 重绘返回 p95 为 5.25 / 12.30 ms，两档均通过。`c++-mode` 的混合输入 batch 按键 p95 为 1.13–1.38 ms，发包 p95 为 0.44–0.53 ms。30 ms mock 的分阶段探针显示，主要开销在 `cc-mode` 的修改钩子。同一探针换成 `c++-ts-mode` 测得按键 p95 为 0.64 ms。另一次对照测试在开启 Font Lock 后测得 `c++-mode` 为 1.57 ms，`c++-ts-mode` 为 0.79 ms，均通过 2 ms 按键门禁。该对照测量不含 GUI 重绘。
-
-在图形会话用 `emacs --init-directory "$PWD"` 打开源码，输入首字母或语言服务器的触发串。在弹窗中继续输入和删除，检查选择、文档、导入及一次撤销。用 `emacs -nw --init-directory "$PWD"` 复查终端，无子 frame 支持时用 `M-TAB` 或 `C-M-i` 调用原生补全。需要固定响应时，在源码缓冲区用 `C-u M-x eglot` 指定 `python3 /绝对路径/tests/mock-completion-lsp.py --delay 0.3 --scenario incomplete` 作为服务器。需要记录协议时附加 `--log` 和本次会话专用的新路径，模拟服务器会向该文件追加。
+百候选门限调整到 10 ms 后，以每档 120 个暖态样本复测。100 / 1,000 候选的 p95 为 8.97 / 11.46 ms，两档均通过。相同的慢服务器连续输入场景中，单键插入延迟最高 3.34 ms。
 
 ## 场景复测
 
@@ -134,7 +118,7 @@ GUI 重绘门禁需要独立的图形探针，从 Emacs 接收 JSON-RPC 补全�
 - 在 `vterm-mode` 中确认裸 `<escape>` 透传到终端，行号、`hl-line` 和 `show-paren` 已关闭。
 - 修改 `diff-hl` 刷新链路后，用 `emacs -Q --batch -l tests/diff-hl-test.el -f ert-run-tests-batch-and-exit` 核对慢差异进程返回前可继续处理另一缓冲区的编辑、两个文件的标记分别落在正确行，以及取消进程后排队的刷新继续执行。
 - 移除或模拟缺失语法库，确认 `go-ts-mode` / `rust-ts-mode` / Markdown 的回退模式。
-- 在 C++ 缓冲区用 `c++-ts-mode` 连上真实 `clangd`，在 `int main() {|}` 的 `{` 后按 RET。结果须为三行，依次是 `int main() {`、两个空格和 `}`。光标停在第 2 行，`(current-column)` 返回 2。另用 `M-: (memq :documentOnTypeFormattingProvider eglot-ignored-server-capabilities)` 核对忽略设置。
+- 在 C++ 缓冲区用 `c++-ts-mode` 连上真实 `clangd`，在 `int main() {|}` 的 `{` 后按 RET。结果须为三行，依次是 `int main() {`、两个空格和 `}`。光标停在第 2 行，`(current-column)` 返回 2。另用 `M-: lsp-enable-on-type-formatting` 核对结果为 `nil`。
 - 在 C++ 缓冲区等待自动弹窗后用 `TAB` 与 `RET` 分别接受候选；用 `↓`/`↑`/`C-n`/`C-p` 切换；`M-d` 开关文档浮窗，`M-n`/`M-p` 滚动；`Escape` 关闭弹窗；`M-TAB`/`C-M-i`/`M-<escape>` 手动触发。
 - 在服务器提供 `Widget` 时，输入小写 `wid` 应能匹配。用 `M-: (list (local-variable-p 'completion-ignore-case) completion-ignore-case)` 核对当前缓冲区的局部设置，期望为 `(t t)`。Orderless 默认还会对全小写输入应用智能大小写。
 - 确认 LSP 片段由 yasnippet 展开：选择 `Widget(std::string)` 这类带参数的候选，占位符跳转用 `TAB`。

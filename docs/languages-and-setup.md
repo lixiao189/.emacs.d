@@ -26,7 +26,7 @@ brew install emacs-plus@31 ripgrep fd git cmake libtool
 
 ## 多语言支持
 
-| 语言 | 语法模式与回退 | Eglot 服务器 | Apheleia 格式化 | 项目与编译入口 |
+| 语言 | 语法模式与回退 | LSP Mode 服务器 | Apheleia 格式化 | 项目与编译入口 |
 | --- | --- | --- | --- | --- |
 | C/C++ | `c-ts-mode` / `c++-ts-mode`（C 4 空格，C++ 2 空格），回退到 `c-mode` / `c++-mode` | `clangd`，开启后台索引和 clang-tidy | `clang-format` | `C-c c o` 切换头文件与源文件，`C-x p c` 项目编译 |
 | Python | `python-ts-mode`，回退到 `python-mode` | 依次尝试 `ty server`、`basedpyright-langserver --stdio`、`pyright-langserver --stdio`、`pylsp` | Ruff 先整理导入，再运行格式化 | `pyproject.toml` 可标记项目根，`C-x p c` 项目编译 |
@@ -35,21 +35,20 @@ brew install emacs-plus@31 ripgrep fd git cmake libtool
 
 表格里的 Apheleia 列是可用的格式化器；保存时自动执行默认关闭，见下文「保存自动格式化」。
 
-Eglot 自动启动只挂在上述语言的源码模式。缓冲区须访问本地文件，且 `buffer-size` 不超过 `2 × 1024 × 1024` 个字符。连接为异步，超时 30 秒。Python 会选取最近一个带可执行 `.venv/bin/python` 的父目录，把该虚拟环境加入当前缓冲区的可执行文件搜索路径。Project 还识别 `.project`。用 `C-x p p` 选定项目后，可从菜单查找文件、搜索项目、打开 Magit、终端或 Dired，其中搜索、Magit 和终端依赖相应插件。
+LSP Mode 按需启动。自动连接挂在上述语言的源码模式，只处理本地文件，缓冲区大小上限为 `2 × 1024 × 1024` 个字符。缺少对应可执行文件时仍可用本地补全和编辑。Python 会选取最近一个带可执行 `.venv/bin/python` 的父目录，并将该虚拟环境纳入当前缓冲区的可执行文件搜索路径。用 `M-x lsp` 手动连接。Project 还识别 `.project`，可通过 `C-x p p` 使用项目菜单。
+
+LSP Mode 首次加载时根据可执行文件搜索路径决定 `lsp-pyright` 使用 basedpyright 还是 pyright。需要让多个项目共用 basedpyright 时，将它安装在 Emacs 启动时可见的路径中。
 
 ### 语法诊断
 
-语言服务器在独立进程里检查源码。Eglot 接收服务器推送的诊断，或在服务器支持时异步请求诊断。输入可以在服务器回复前继续。Eglot 和 Flymake 在 Emacs 主线程转换结果并绘制标记，单次返回大量诊断时仍可能造成短暂停顿。图形窗口使用右 fringe。诊断跳转和列表见[快捷键参考](keybindings.md#lsp诊断与格式化)。
+LSP Mode 把语言服务器诊断交给 Flymake。图形窗口在右 fringe 显示标记。本地诊断跳转和列表见[快捷键参考](keybindings.md#lsp诊断与格式化)。
 
-### 补全（与 VS Code 对齐）
+### 补全
 
-**Eglot 托管区。** 支持 Corfu 弹窗时，尚无快照和弹窗的普通符号输入停顿 10 ms 后发起首轮异步补全。连续输入会重置计时器，只发送最新位置的请求。服务器声明的触发串和手动补全在命令返回后立即调度。追加输入或删除追加字符时，可复用的完整列表在本地过滤，可复用的不完整列表先向服务器异步刷新，再用现有候选本地过滤。首个候选默认选中，显式确认后才写入文本。`M-d` 打开文档后才按需异步 resolve，确认候选时可同步补齐插入所需的编辑。Corfu 弹窗不可用时沿用 Emacs 原生手动补全。 [VS Code 快速建议延迟](https://github.com/microsoft/vscode/blob/main/src/vs/editor/common/config/editorOptions.ts)
-
-**常规 Corfu。** `prog-mode`、`shell-mode`、`eshell-mode` 和 `conf-mode` 中启用 Corfu，未受 Eglot 桥接控制时沿用 0.25 秒延迟和两个字符的阈值。完整键位见 [快捷键参考](keybindings.md#代码补全)。
-
-- Cape 随 Corfu 加载，为常规补全提供文件、当前缓冲区的单词和语言关键字。Eglot 桥接的自动回退也使用这三种候选来源，其中 `cape-file` 只查本地路径。手动触发还允许模式提供的其他 CAPF 和远程文件路径。日常单词补全在缓冲区超过 102,400 字符时扫描光标前后各约 20,480 字符，有待处理的按键时跳过扫描。要查找较远的单词，可显式运行 `M-x cape-dabbrev`。
-- 补全缓冲区的局部 `completion-ignore-case` 为 `t`。Eglot 候选先用自定义样式 `my/orderless-eglot` 匹配，它组合 literal、prefixes、initialism 与 flex，并沿用 Orderless 的智能大小写。全小写输入可匹配驼峰符号，例如 `wid` 匹配 `Widget`。随后使用 `basic` 作为回退。
-- LSP 的 snippet 由 yasnippet 展开；`yas-minor-mode` 已安装才会向服务器声明 `snippetSupport`，占位符跳转沿用 `TAB`。
+- `prog-mode`、`shell-mode`、`eshell-mode` 和 `conf-mode` 使用 Corfu。LSP 补全缓冲区在停顿 10 ms、前缀达到一个字符后查询，服务器触发串可跳过字符阈值。候选请求等待可被后续输入打断。普通缓冲区使用 0.25 秒和两个字符的阈值。无 Corfu 弹窗支持时可手动调用 Emacs 原生补全。 [VS Code 快速建议默认值](https://code.visualstudio.com/docs/editing/intellisense#_settings)
+- 首个候选默认选中，按 `TAB` 或 `RET` 确认。LSP 候选文档通过 `M-d` 手动打开，查询可能等待服务器回复。候选列表显示已有的类型和详情。LSP 片段由 Yasnippet 展开，占位符用 `TAB` 跳转。服务器延迟提供的附加编辑可能在确认后异步应用，撤销粒度由 LSP Mode 管理。
+- Cape 提供文件、当前缓冲区的单词和语言关键字。缓冲区超过 102,400 个字符时，单词补全扫描光标前后各约 20,480 个字符，有待处理的按键时跳过扫描。用 `M-x cape-dabbrev` 可显式扫描全缓冲区。
+- Corfu 缓冲区局部启用 `completion-ignore-case`。安装 Orderless 时，LSP 候选可用文字、前缀、首字母和 flex 匹配，例如用 `wid` 匹配 `Widget`。完整按键见[快捷键参考](keybindings.md#代码补全)。
 
 ### Git 差异标记
 
@@ -59,7 +58,7 @@ Eglot 自动启动只挂在上述语言的源码模式。缓冲区须访问本�
 
 保存时自动格式化**默认关闭**。需要时用 `C-c t f` 在当前缓冲区开启 `apheleia-mode`，或用 `Option+Shift+F`、`Cmd+K Cmd+F`、`C-c c F` 手动格式化。Go 源码缓冲区开启 `apheleia-mode` 后，缓冲区局部的 `before-save-hook` 会在访问本地文件且未缩窄时调用可用的格式化器。格式化在内存中完成，随正常保存写盘一次。`apheleia-format-after-save` 在这些 Go 源码模式中保持移除。Apheleia 在首次调用它的格式化入口或启用其模式时加载。
 
-Eglot 通过 `eglot-ignored-server-capabilities` 屏蔽服务器的 `:documentOnTypeFormattingProvider`。clangd 可以把换行声明为格式化触发字符。屏蔽该能力后，花括号之间按 `RET` 时由 Emacs 的电动配对与缩进处理换行。服务器支持相应能力时，仍然可以用 `eglot-format-buffer` 格式化整缓冲区，或用 `eglot-format` 格式化选区。
+LSP Mode 默认关闭按键触发的服务器格式化、保存前编辑和保存时格式化。花括号之间按 `RET` 时由 Emacs 的电动配对与缩进处理。服务器支持格式化时，可以显式调用 `lsp-format-buffer` 或 `lsp-format-region`。
 
 ## 启动实测
 
@@ -67,13 +66,13 @@ Eglot 通过 `eglot-ignored-server-capabilities` 屏蔽服务器的 `:documentOn
 
 | 配置 | `emacs-init-time` | `startup-elapsed` | `gcs-done` |
 | --- | ---: | ---: | ---: |
-| 带包 TTY，第 1 次 | 0.328 | 0.540 | 2 |
-| 带包 TTY，第 2 次 | 0.282 | 0.467 | 2 |
-| 带包 TTY，第 3 次 | 0.288 | 0.470 | 2 |
-| 带包 GUI | 0.523 | 0.791 | 2 |
-| 空 `elpa/` TTY，禁止网络 | 0.202 | 0.307 | 1 |
+| 带包 TTY，第 1 次 | 0.340 | 0.525 | 1 |
+| 带包 TTY，第 2 次 | 0.318 | 0.462 | 1 |
+| 带包 TTY，第 3 次 | 0.295 | 0.448 | 1 |
+| 带包 GUI | 0.571 | 0.751 | 1 |
+| 空 `elpa/` TTY，禁止网络 | 0.195 | 0.293 | 1 |
 
-四次带包启动都带有探针参数，启动结束时异步桥接、Eglot、Corfu、Cape、Yasnippet、Magit、Vterm、Treemacs、Dashboard、Consult 和 Apheleia 均未加载。不带参数的交互式启动若停在 `*scratch*`，会在安装了 Dashboard 时自动打开它。Orderless 随 Vertico 在 `after-init-hook` 载入，`nerd-icons` 可随 Doom Modeline 在同一阶段载入。空包启动验证了内置主题回退、空包目录和 `.gz`、TRAMP 文件名处理器。用 `*Messages*` 中的 `Emacs startup` 行查看本机数据。GUI、字体和首次编译成本会随环境变化。
+启动探针结束时 LSP Mode、Corfu、Cape、Yasnippet、Magit、Vterm、Treemacs、Dashboard、Consult 和 Apheleia 仍处于延迟加载状态。不带参数的交互式启动若停在 `*scratch*`，会在安装了 Dashboard 时自动打开它。Orderless 随 Vertico 在 `after-init-hook` 载入，`nerd-icons` 可随 Doom Modeline 在同一阶段载入。空包启动验证了内置主题回退、空包目录和 `.gz`、TRAMP 文件名处理器。用 `*Messages*` 中的 `Emacs startup` 行查看本机数据。GUI、字体和首次编译成本会随环境变化。
 
 ## 常见问题
 
@@ -82,6 +81,6 @@ Eglot 通过 `eglot-ignored-server-capabilities` 屏蔽服务器的 `:documentOn
 - **图标字体首次自动下载**。交互式会话在初次设置或新建图形 frame 时检查字体。若 `Symbols Nerd Font Mono` 缺失且 `nerd-icons` 已安装，`my/ensure-nerd-icon-font` 会调用 `nerd-icons-install-fonts` 下载到 `~/Library/Fonts`，每个会话最多尝试一次。下载出错时在 `*Messages*` 中记录 `Nerd Font install skipped: ...`，然后继续启动。下载成功后会重新应用字体设置，如果当前进程仍找不到新字体，可重启 Emacs。也可用 `brew install --cask font-symbols-only-nerd-font` 手动安装。
 - **文件进入传统模式或 `prog-mode`**。运行 `M-x my/treesit-status` 检查语法库。Markdown 同时需要 `markdown` 和 `markdown-inline`，否则使用 `text-mode`。超出 `treesit-max-buffer-size` 的缓冲区也会回退。Emacs 在适用的语法自动安装路径上采用询问策略。
 - **保存后代码没有变整齐**。保存时自动格式化默认关闭。用 `C-c t f` 在当前缓冲区开启 `apheleia-mode`，或按 `Option+Shift+F` / `Cmd+K Cmd+F` 手动格式化；Go 缓冲区开启后仍只写盘一次。
-- **服务器或格式化器未启动**。在对应缓冲区用 `M-: (executable-find "工具名")` 检查 Emacs 的搜索路径。图形或 daemon 会话在 emacs-plus 未注入路径时可用 `exec-path-from-shell`。用 `M-x eglot` 手动连接服务器。
+- **服务器或格式化器未启动**。在对应缓冲区用 `M-: (executable-find "工具名")` 检查 Emacs 的搜索路径。图形或 daemon 会话在 emacs-plus 未注入路径时可用 `exec-path-from-shell`。用 `M-x lsp` 手动连接服务器。
 - **Vterm 首次打开提示编译**。准备好本机编译依赖后同意提示，或运行 `M-x vterm-module-compile`。Vterm 默认底部侧窗占约 30% 高度，裸 `<escape>` 会传给终端。
 - **普通启动停在包安装**。检查启动环境中的 `EMACS_BOOTSTRAP`，正常使用时取消设置。若包已更新，刷新 quickstart 后再启动。

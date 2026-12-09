@@ -237,7 +237,7 @@ class Server:
         elif method == "completionItem/resolve":
             if self.args.resolve == "ok":
                 resolved = {**params, "documentation": {
-                    "kind": "plaintext", "value": f"Resolved {params['detail']}"}}
+                    "kind": "plaintext", "value": f"Resolved documentation for {params['label']}."}}
                 data = params.get("data", {})
                 edits = self.deferred_edits.get((data.get("sequence"), data.get("ordinal")))
                 if edits:

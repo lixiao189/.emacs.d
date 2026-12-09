@@ -28,7 +28,7 @@
 
 (defun my/setup-startup-gc ()
   "Set up steady-state and idle garbage collection."
-  (setq gc-cons-threshold (* 32 1024 1024)
+  (setq gc-cons-threshold (* 96 1024 1024)
         gc-cons-percentage 0.1)
   (add-function :after after-focus-change-function #'my/collect-garbage-on-focus-loss)
   (unless (timerp my--gc-idle-timer)
@@ -110,7 +110,7 @@
   '(no-littering exec-path-from-shell doom-themes nerd-icons doom-modeline
     dashboard indent-bars rainbow-delimiters avy vertico orderless
     marginalia nerd-icons-completion consult embark embark-consult corfu
-    nerd-icons-corfu cape yasnippet vterm vterm-toggle treemacs
+    nerd-icons-corfu cape yasnippet lsp-mode lsp-pyright vterm vterm-toggle treemacs
     treemacs-nerd-icons treemacs-magit diff-hl magit eldoc-box apheleia)
   "Installable packages declared across the configuration modules.")
 

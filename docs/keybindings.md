@@ -1,6 +1,6 @@
 # 快捷键参考
 
-本页对应 `lisp/init-editor.el`、`lisp/init-ui.el`、`lisp/init-minibuffer.el`、`lisp/init-buffer-completion.el`、`lisp/init-eglot-corfu.el`、`lisp/init-tools.el` 和 `lisp/init-dev.el` 中的实际绑定。
+本页对应 `lisp/init-editor.el`、`lisp/init-ui.el`、`lisp/init-minibuffer.el`、`lisp/init-buffer-completion.el`、`lisp/init-tools.el`、`lisp/init-dev.el` 和 `lisp/init-lsp.el` 中的实际绑定。
 
 `Cmd` 在 macOS GUI 中映射为 Emacs 的 `s-`，`Option` 映射为 `M-`，`Ctrl` 仍是 `C-`。大写字母表示同时按下 Shift。`Cmd+K` 是独立前缀，按下后再接一个 `Cmd` 组合键。插件绑定要求相关包已安装，模式专用键只在对应模式生效；缺包时 `init-editor.el` 的绑定退回内置命令（`isearch`、`imenu`、`project-find-regexp`、`indent-region` 等）。Which-Key 会为 `s-k`、`C-c c`、`C-c g`、`C-c t`、`C-c o` 和 `C-x p` 显示分组名。
 
@@ -55,22 +55,22 @@
 | `Option+Cmd+F` | `query-replace` |
 | `Cmd+Shift+H` | 项目级正则替换 |
 | `F12`、`Option+F12`、`Shift+F12` | 查找定义、在另一窗口查找定义、查找引用 |
-| `Cmd+F12` | Eglot 管理时查找实现 |
+| `Cmd+F12` | LSP Mode 管理时查找实现 |
 | `Ctrl+-`、`Ctrl+Shift+-` | 返回上一处跳转、前进到下一处跳转（`xref-go-back` / `xref-go-forward`） |
 
 ## 代码补全
 
-在 Eglot 管理且支持 Corfu 弹窗的缓冲区，尚无快照和弹窗时，普通符号输入在最后一次按键后等待 10 ms 再发出首轮异步请求。服务器声明的触发串（例如 `.`、`::`、`->`）和手动请求在命令返回后立即调度。弹窗打开后，追加输入或删除追加的字符时，可复用的完整列表在本地过滤。可复用的不完整列表先发送异步刷新，再用现有候选本地过滤。有可展示的候选时才弹出菜单。常规 Corfu 使用 0.25 秒延迟和两个字符的阈值。
+LSP 补全缓冲区输入一个字符并停顿 10 ms 后即可查询。服务端触发串可跳过字符阈值。服务器回复较慢时，可继续输入以打断候选查询。普通缓冲区使用 0.25 秒和两个字符的阈值。
 
 | 键 | 操作 |
 | --- | --- |
-| `Option+Esc` | 启用 Corfu 时手动请求或刷新补全（`completion-at-point`） |
-| `Option+Tab`、`Ctrl+Option+I` | Eglot 异步菜单关闭时请求补全，打开时接受选中项或扩展公共前缀。常规 Corfu 弹窗中的 `Option+Tab` 执行 `corfu-complete` |
-| `TAB`、`RET` | 弹窗打开时接受候选。异步菜单失效（handoff 返回 nil）且该键为单个、可解析为命令的事件时，回放该键的原命令；此时 `completion-at-point` 不再触发补全 |
+| `Option+Esc` | 启用 Corfu 时手动请求补全（`completion-at-point`） |
+| `Option+Tab`、`Ctrl+Option+I` | 调用原生补全，弹窗内的 `Option+Tab` 执行 `corfu-complete` |
+| `TAB`、`RET` | 弹窗打开时接受候选 |
 | `↓`、`↑`、`C-n`、`C-p` | 循环切换候选 |
-| `Option+D` | 打开或关闭候选文档。Eglot 文档在打开后按需异步获取，切换候选后延迟 0.5 秒更新 |
+| `Option+D` | 打开或关闭候选文档。LSP 缓冲区仅按键查询，切换候选后可再次打开 |
 | `Option+N`、`Option+P` | 上滚、下滚候选文档浮窗 |
-| `Escape`、`C-g` | 关闭补全弹窗并取消该会话的异步请求 |
+| `Escape`、`C-g` | 关闭补全弹窗 |
 
 在 `TAB` 绑定到 `indent-for-tab-command` 的模式中，弹窗之外先缩进当前行，已经缩进到位时再触发补全（`tab-always-indent` 为 `complete`）。在 yasnippet 片段占位符内，`TAB` 跳到下一个字段。LSP 片段（snippet）由 yasnippet 展开，占位符沿用同一套 `TAB` 行为。
 
@@ -91,7 +91,7 @@
 | 键 | 操作 |
 | --- | --- |
 | `Cmd+K Cmd+I` | 显示光标处符号的文档（Eldoc Box，缺包时 `eldoc` 或 `describe-symbol`） |
-| `Cmd+K Cmd+F` | 有选区时尝试 Eglot 范围格式化，失败或未连接时缩进选区。无选区时走整缓冲区格式化 |
+| `Cmd+K Cmd+F` | 有选区时尝试 LSP Mode 范围格式化，失败或未连接时缩进选区。无选区时走整缓冲区格式化 |
 | `Cmd+K Cmd+C` | 注释当前行或选区 |
 | `Cmd+K Cmd+U` | 取消注释当前行或选区 |
 
@@ -99,12 +99,12 @@
 
 | 键 | 操作 |
 | --- | --- |
-| `Cmd+.` | 代码操作：Eglot 代码操作，其次 `embark-dwim`，最后 `complete-symbol` |
-| `F2` | Eglot 管理时重命名（`eglot-rename`） |
-| `Option+Shift+O` | Eglot 管理时整理导入（`eglot-code-action-organize-imports`） |
+| `Cmd+.` | 代码操作：LSP Mode 代码操作，其次 `embark-dwim`，最后 `complete-symbol` |
+| `F2` | LSP Mode 管理时重命名（`lsp-rename`） |
+| `Option+Shift+O` | LSP Mode 管理时整理导入（`lsp-organize-imports`） |
 | `Cmd+Shift+M` | Flymake 开启时显示诊断列表（`consult-flymake`，缺包时 `flymake-show-buffer-diagnostics`） |
 | `F8`、`Shift+F8` | Flymake 开启时跳到下一条、上一条诊断 |
-| `Option+Shift+F` | 格式化整个缓冲区。优先使用已配置格式化器的 Apheleia，其次使用已连接的 Eglot，否则执行 `indent-region` |
+| `Option+Shift+F` | 格式化整个缓冲区。优先使用已配置格式化器的 Apheleia，其次使用已连接的 LSP Mode，否则执行 `indent-region` |
 | `Ctrl+;` | `avy-goto-char-timer` 跳转 |
 
 保存时自动格式化默认关闭。需要自动格式化时用 `C-c t f` 在当前缓冲区开启 `apheleia-mode`。访问本地文件且未缩窄的 Go 源码缓冲区在写盘前运行格式化器，随正常保存写盘一次。
@@ -113,9 +113,10 @@
 
 | 键 | 操作 |
 | --- | --- |
-| `C-c c a` / `O` / `r` / `f` | Eglot 代码操作、整理导入、重命名、格式化缓冲区 |
+| `C-c c a` / `O` / `r` / `f` | LSP Mode 代码操作、整理导入、重命名、格式化缓冲区 |
 | `C-c c d` / `R` / `i` / `t` | 查找定义、引用、实现、类型定义 |
-| `C-c c I` / `x` | 切换 Eglot inlay hints、重连服务器 |
+| `C-c c I` / `x` | 切换 inlay hints、重启工作区的语言服务器 |
+| `C-c l` | LSP Mode 自带的命令前缀 |
 | `C-c c n` / `p` / `e` | 下一条、上一条 Flymake 诊断，当前缓冲区诊断列表（随 Flymake 启用） |
 | `C-c c h` | `eldoc-box-help-at-point` |
 | `C-c c F`、`C-c t f` | 用 Apheleia 手动格式化当前缓冲区、切换当前缓冲区的保存自动格式化（`apheleia-mode`） |
@@ -137,7 +138,7 @@
 
 ## 缺包回退
 
-Vterm Toggle、Treemacs、Magit、Diff-hl、Apheleia 等第三方包的专用键位只在对应包可用时注册。`C-c c` 等前缀也包含 Eglot、Flymake、C/C++ 主模式提供的内置绑定。下表列出带回退的入口。
+Vterm Toggle、Treemacs、Magit、Diff-hl、Apheleia 等第三方包的专用键位只在对应包可用时注册。`C-c c` 等前缀也包含 LSP Mode、Flymake 和 C/C++ 主模式的绑定。下表列出带回退的入口。
 
 | 键 | 首选命令 | 缺包回退 |
 | --- | --- | --- |
@@ -146,6 +147,6 @@ Vterm Toggle、Treemacs、Magit、Diff-hl、Apheleia 等第三方包的专用键
 | `Cmd+Shift+F` | `consult-ripgrep` | `project-find-regexp` |
 | `Cmd+Shift+O` | `consult-imenu` | `imenu` |
 | `Cmd+Shift+M`（Flymake 开启时） | `consult-flymake` | `flymake-show-buffer-diagnostics` |
-| `Cmd+.` | `eglot-code-actions` | `embark-dwim`，再退到 `complete-symbol` |
+| `Cmd+.` | `lsp-execute-code-action` | `embark-dwim`，再退到 `complete-symbol` |
 | `Cmd+K Cmd+I` | `eldoc-box-help-at-point` | `eldoc-print-current-symbol-info` 或 `describe-symbol` |
-| `Option+Shift+F` | `apheleia-format-buffer` | `eglot-format-buffer`，再退到 `indent-region` |
+| `Option+Shift+F` | `apheleia-format-buffer` | `lsp-format-buffer`，再退到 `indent-region` |

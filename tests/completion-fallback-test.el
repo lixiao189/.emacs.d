@@ -1,12 +1,12 @@
 ;;; completion-fallback-test.el --- Plain-Corfu Cape fallback tests -*- lexical-binding: t; -*-
 
-;; Focused tests for `my/cape-dabbrev' (the plain, non-Eglot Corfu
-;; fallback).  Small buffers keep the ordinary dabbrev scan, while large
+;; Focused tests for `my/cape-dabbrev', the local Corfu fallback.
+;; Small buffers keep the ordinary dabbrev scan, while large
 ;; buffers are scanned within a labeled window around point.  The labeled
 ;; `with-restriction' is required because Emacs 31 `dabbrev--try-find'
 ;; calls `widen' internally.
 ;;
-;; Run standalone, mirroring tests/eglot-corfu-test.el bootstrap:
+;; Run standalone:
 ;;   emacs -Q --batch -l tests/completion-fallback-test.el \
 ;;         -f ert-run-tests-batch-and-exit
 

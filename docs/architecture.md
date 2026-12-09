@@ -17,22 +17,20 @@
 
 八个提交中有七个触及至多三个运行时文件。两个字体提交分别只改 `init-ui.el`，其中 `0fe4984` 同步调整了四份文档。`b37878e` 的七个文件主要对应一次提交内同时变动的多项功能。样本只有八个，且包含集中引入新功能的提交，适合用来定位需要读代码核实的地方。
 
-补全是需要收紧的边界。原先的 `init-completion.el` 同时管理 minibuffer 和编辑缓冲区补全，而两者的启用条件和回归场景各自独立。原先的异步桥接有 1516 行，命令调度、Eglot/jsonrpc 的私有接口、Corfu 列表、异步文档和显式确认共处一处。桥接卸载和能力降级还各维护了一份本地 hook 清单。改动任一环节时，需要辨认哪些逻辑依赖同一组状态与回调，hook 清单也容易在两个分支之间失去同步。
-
 ## 模块边界
 
-`init.el` 通过原来的 `init-completion` 入口装配 minibuffer 与缓冲区补全。`init-minibuffer` 负责搜索、匹配和候选操作。`init-buffer-completion` 负责 Corfu、Cape、Yasnippet 和接入桥接的 hook。两个模块各自依赖所需的 Emacs 功能和插件。
+`init.el` 通过 `init-completion` 加载 minibuffer 和缓冲区补全。两个模块分别注册配置。`init-minibuffer` 负责搜索、匹配和候选操作。`init-buffer-completion` 负责 Corfu、Cape 和 Yasnippet。开发模块负责在支持的源码缓冲区启动语言服务器。
 
 ```mermaid
 flowchart LR
     A[init-completion] --> M[init-minibuffer]
     A --> B[init-buffer-completion]
-    B -. 按需加载 .-> C[init-eglot-corfu]
-    C --> E[init-eglot-corfu-eglot]
-    C --> T[init-eglot-corfu-txn]
-    T --> E
+    D[开发模块] -. 按需加载 .-> L[LSP Mode]
+    L --> C[completion-at-point-functions]
+    B --> C
+    C --> U[Corfu]
 ```
 
-缓冲区同时由 Eglot 管理并使用 Corfu 的 `completion-in-region-function` 时，`my/eglot-setup-capf` 才加载 `init-eglot-corfu`。该入口检查服务器补全能力与依赖包接口，并管理会话状态、请求调度、过期响应、Corfu 弹窗和 CAPF 降级。本地 hook 的安装与清理共享定义。`init-eglot-corfu-eglot` 封装 Eglot 与 jsonrpc 的协议操作及接口检查。`init-eglot-corfu-txn` 根据请求时的范围验证并应用显式确认的主编辑和附加编辑，回滚由桥接入口的原子修改组负责。
+LSP Mode 提供原生 CAPF，Corfu 使用标准补全表显示结果，Cape 提供本地候选回退。自动候选查询可被新输入打断。候选文档由用户显式打开。确认候选后由 LSP Mode 与 Yasnippet 处理插入和附加编辑。
 
-新增行为时，先在负责该行为的模块里实现并验证。修改跨边界约定时，增加覆盖调用两端的场景。日后审计提交时，分别记录功能目的、运行时文件和测试文档范围，多条独立故障链路可以单独评审。补全边界的运行时验收见[修改后的验证](verification.md#异步补全回归)。
+补全与语言服务的运行时门禁见[修改后的验证](verification.md#补全与语言服务回归)。

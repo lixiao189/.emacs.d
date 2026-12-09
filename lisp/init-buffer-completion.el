@@ -6,15 +6,17 @@
 
 (declare-function yas-reload-all "yasnippet" (&optional no-jit interactive))
 (declare-function cape-dabbrev "cape" (&optional interactive))
-(declare-function eglot-managed-p "eglot" ())
-(declare-function eglot-completion-at-point "eglot" ())
-(declare-function corfu--in-region "corfu" (&rest args))
-(declare-function my/ec-release-auto "init-eglot-corfu" ())
-(declare-function my/eglot-corfu-mode "init-eglot-corfu" (&optional arg))
+(declare-function cape-wrap-buster "cape" (capf &optional valid))
+(declare-function lsp-completion-at-point "lsp-completion" ())
 (defvar yas-verbosity)
-(defvar corfu-mode)
-(defvar my/eglot-corfu-mode)
-(defvar-local my--eglot-capf nil "Legacy wrapped CAPF to remove on reload.")
+(defconst my/lsp-corfu-settings
+  '((corfu-auto-delay . 0.01)
+    (corfu-auto-prefix . 1)
+    (corfu-popupinfo-delay . nil))
+  "Corfu settings for LSP completion buffers.")
+
+(defvar-local my/lsp-corfu-previous-settings nil
+  "Corfu variables and any local values from before LSP completion.")
 
 (defun my/completion-setup-ignore-case ()
   "Make in-buffer completion case-insensitive, as in VS Code."
@@ -72,32 +74,57 @@ file use its stock interactive command, `M-x cape-dabbrev'."
           (my/cape-dabbrev--scoped capf)
         capf))))
 
-(defun my/eglot-setup-capf ()
-  "Coordinate the buffer-local Eglot and Corfu completion lifecycle."
-  (when my--eglot-capf
-    (setq-local completion-at-point-functions
-                (let ((chain completion-at-point-functions))
-                  (if (and (featurep 'eglot) (eglot-managed-p))
-                      (mapcar (lambda (fn) (if (eq fn my--eglot-capf)
-                                              #'eglot-completion-at-point fn)) chain)
-                    (remq my--eglot-capf chain)))
-                my--eglot-capf nil))
-  (when (and (featurep 'eglot) (eglot-managed-p))
-    (my/completion-setup-ignore-case))
-  (if (and (featurep 'eglot) (eglot-managed-p)
-           (featurep 'corfu) corfu-mode
-           (eq completion-in-region-function #'corfu--in-region)
-           (locate-library "init-eglot-corfu")
-           (require 'init-eglot-corfu nil t))
-      (my/eglot-corfu-mode 1)
-    (when (bound-and-true-p my/eglot-corfu-mode)
-      (my/eglot-corfu-mode -1))
-    (when (and (featurep 'init-eglot-corfu)
-               (not (and (featurep 'eglot) (eglot-managed-p))))
-      (my/ec-release-auto))))
+(defun my/lsp-nonexclusive-capf ()
+  "Use the native LSP completion table with local candidate fallback."
+  (pcase (lsp-completion-at-point)
+    (`(,beg ,end ,table . ,properties)
+     `(,beg ,end
+       ,(lambda (string predicate action)
+          (prog1 (funcall table string predicate action)
+            ;; LSP can return an empty result or its last result when input
+            ;; cancels a request. End the interrupted query before another
+            ;; completion style or CAPF looks up the old prefix.
+            (when (and throw-on-input (input-pending-p))
+              (throw throw-on-input t))))
+       :exclusive no ,@properties))))
 
-(add-hook 'eglot-managed-mode-hook #'my/eglot-setup-capf)
-(add-hook 'corfu-mode-hook #'my/eglot-setup-capf)
+(defun my/lsp-completion-capf ()
+  "Refresh the LSP CAPF as the completion field changes."
+  ;; Corfu keeps a completion table for the life of the popup. Cape
+  ;; refreshes that table while LSP Mode retains its own complete-list cache.
+  (if (fboundp 'cape-wrap-buster)
+      (cape-wrap-buster #'my/lsp-nonexclusive-capf)
+    (my/lsp-nonexclusive-capf)))
+
+(defun my/lsp-setup-completion ()
+  "Adjust native completion and popup documentation in this buffer."
+  (if (bound-and-true-p lsp-completion-mode)
+      (progn
+        (when (memq #'lsp-completion-at-point completion-at-point-functions)
+          (setq-local completion-at-point-functions
+                      (mapcar (lambda (capf)
+                                (if (eq capf #'lsp-completion-at-point)
+                                    #'my/lsp-completion-capf
+                                  capf))
+                              (remq #'my/lsp-completion-capf
+                                    completion-at-point-functions))))
+        (my/completion-setup-ignore-case)
+        (unless my/lsp-corfu-previous-settings
+          (dolist (setting my/lsp-corfu-settings)
+            (let ((variable (car setting)))
+              (push (cons variable (when (local-variable-p variable)
+                                     (list (symbol-value variable))))
+                    my/lsp-corfu-previous-settings)
+              (set (make-local-variable variable) (cdr setting))))))
+    (setq-local completion-at-point-functions
+                (remq #'my/lsp-completion-capf completion-at-point-functions))
+    (dolist (setting my/lsp-corfu-previous-settings)
+      (if (cdr setting)
+          (set (car setting) (cadr setting))
+        (kill-local-variable (car setting))))
+    (setq my/lsp-corfu-previous-settings nil)))
+
+(add-hook 'lsp-completion-mode-hook #'my/lsp-setup-completion)
 
 (use-package corfu
   :if (or (locate-library "corfu") use-package-always-ensure)

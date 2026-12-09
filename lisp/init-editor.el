@@ -16,10 +16,9 @@
 (declare-function consult-imenu "consult" (&optional arg))
 (declare-function consult-line "consult" (&optional arg))
 (declare-function consult-ripgrep "consult" (&optional arg))
-(declare-function eglot-code-actions "eglot" (beg end &optional action-kind))
-(declare-function eglot-format "eglot" (beg end))
-(declare-function eglot-format-buffer "eglot" (&optional beg end))
-(declare-function eglot-managed-p "eglot" ())
+(declare-function lsp-execute-code-action "lsp-mode" (action))
+(declare-function lsp-format-region "lsp-mode" (start end))
+(declare-function lsp-format-buffer "lsp-mode" ())
 (declare-function eldoc-box-help-at-point "eldoc-box" (&optional at-point))
 (declare-function embark-dwim "embark" (&optional arg))
 (declare-function project-current "project" (&optional maybe-prompt directory))
@@ -337,15 +336,15 @@ A positive ARG moves the lines down and a negative ARG moves them up."
 ;;; Formatting and code actions
 
 (defun my/format-buffer ()
-  "Format the buffer with Apheleia, Eglot, or plain indentation."
+  "Format the buffer with Apheleia, LSP Mode, or plain indentation."
   (interactive)
   (cond ((and (locate-library "apheleia")
               (require 'apheleia nil t)
               (or (bound-and-true-p apheleia-formatter)
                   (assq major-mode apheleia-mode-alist)))
          (call-interactively #'apheleia-format-buffer))
-        ((and (fboundp 'eglot-managed-p) (eglot-managed-p))
-         (call-interactively #'eglot-format-buffer))
+        ((bound-and-true-p lsp-managed-mode)
+         (call-interactively #'lsp-format-buffer))
         (t (indent-region (point-min) (point-max))
            (message "Indented the buffer without an external formatter"))))
 
@@ -355,18 +354,17 @@ A positive ARG moves the lines down and a negative ARG moves them up."
   (if (use-region-p)
       (let ((beg (region-beginning))
             (end (region-end)))
-        (cond ((and (fboundp 'eglot-managed-p)
-                    (eglot-managed-p)
-                    (ignore-errors (eglot-format beg end) t)))
+        (cond ((and (bound-and-true-p lsp-managed-mode)
+                    (ignore-errors (lsp-format-region beg end) t)))
               (t (indent-region beg end)
                  (message "Indented the region without an external formatter"))))
     (my/format-buffer)))
 
 (defun my/code-action ()
-  "Run the Eglot code action menu, `embark-dwim', or `complete-symbol'."
+  "Run the LSP code action menu, `embark-dwim', or `complete-symbol'."
   (interactive)
-  (cond ((and (fboundp 'eglot-managed-p) (eglot-managed-p))
-         (call-interactively #'eglot-code-actions))
+  (cond ((bound-and-true-p lsp-managed-mode)
+         (call-interactively #'lsp-execute-code-action))
         ((commandp 'embark-dwim)
          (call-interactively #'embark-dwim))
         (t (call-interactively #'complete-symbol))))

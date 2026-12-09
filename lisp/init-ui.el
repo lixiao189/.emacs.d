@@ -185,7 +185,7 @@ failures such as an offline network."
         dashboard-banner-logo-title "Emacs 31 · Fast Native Dev Environment"
         dashboard-projects-backend 'project-el
         dashboard-items '((recents . 8) (projects . 6))
-        dashboard-footer-messages '("Tree-sitter + Eglot · Cmd+P files · Cmd+Shift+P commands"))
+        dashboard-footer-messages '("Tree-sitter + LSP Mode · Cmd+P files · Cmd+Shift+P commands"))
   (add-hook 'emacs-startup-hook #'my/setup-dashboard-startup 90)
   :config
   (add-hook 'window-size-change-functions #'dashboard-resize-on-hook 100))

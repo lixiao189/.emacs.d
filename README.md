@@ -1,6 +1,6 @@
 # Emacs 31 macOS 开发配置
 
-面向 macOS 的模块化 Emacs 31 配置：内置 Project、Tab Bar、Tree-sitter、Eglot 和 Flymake 打底，quickstart、启动期 GC 调整与按需加载缩短冷启动，编辑键位对齐 macOS 版 VS Code（`Cmd` 家族、`Cmd+K` 前缀、`Cmd`+鼠标左键跳转定义），同时保留 `C-c` / `C-x` 前缀。
+面向 macOS 的模块化 Emacs 31 配置：内置 Project、Tab Bar、Tree-sitter 和 Flymake 打底，LSP Mode 提供语言服务，Corfu 展示缓冲区补全。quickstart、启动期 GC 调整与按需加载缩短冷启动，编辑键位对齐 macOS 版 VS Code（`Cmd` 家族、`Cmd+K` 前缀、`Cmd`+鼠标左键跳转定义），同时保留 `C-c` / `C-x` 前缀。
 
 ## 目录结构
 
@@ -13,13 +13,11 @@
 | `lisp/init-editor.el` | VS Code 风格 Cmd 键位、`Cmd+K` 前缀、鼠标跳转定义、Which-Key 和 Repeat |
 | `lisp/init-completion.el` | 补全配置入口，加载 minibuffer 与缓冲区补全模块 |
 | `lisp/init-minibuffer.el` | Vertico、Orderless、Marginalia、Nerd Icons、Consult 和 Embark |
-| `lisp/init-buffer-completion.el` | Corfu、Cape、Yasnippet 与 Eglot 桥接入口 |
-| `lisp/init-eglot-corfu.el` | 按需加载的异步补全会话、调度和 Corfu 交互 |
-| `lisp/init-eglot-corfu-eglot.el` | Eglot 与 jsonrpc 适配 |
-| `lisp/init-eglot-corfu-txn.el` | 显式确认时的补全编辑验证与应用 |
+| `lisp/init-buffer-completion.el` | Corfu、Cape、Yasnippet 与 LSP CAPF 接线 |
 | `lisp/init-tools.el` | Vterm、Treemacs、Diff-hl、Magit 和 Project |
 | `lisp/init-treesit.el` | Tree-sitter 语法安装、状态、主模式选择和回退 |
-| `lisp/init-dev.el` | Eglot、诊断、格式化和语言专用命令 |
+| `lisp/init-dev.el` | 语言服务器、诊断、格式化和语言专用命令 |
+| `lisp/init-lsp.el` | LSP Mode 的按需启动、服务器选择和键位 |
 | `docs/keybindings.md` | 配置新增或覆盖的快捷键与鼠标绑定参考 |
 | `docs/languages-and-setup.md` | 环境依赖、部署、多语言支持、启动实测与常见问题 |
 | `docs/architecture.md` | 提交历史审计与补全模块边界 |
@@ -30,7 +28,7 @@
 ## 快速上手
 
 1. 运行 `brew tap d12frosted/emacs-plus && brew install emacs-plus@31 ripgrep fd git cmake libtool` 安装运行时与依赖。检出到 `~/.emacs.d`，或先用 `emacs --init-directory "$PWD"` 试用。GUI 正文与中文首选 `Maple Mono NF CN`，缺失时使用 macOS 系统字体。已安装 `nerd-icons` 的交互式图形会话会在缺少 `Symbols Nerd Font Mono` 时尝试下载一次。也可用 `brew install --cask font-symbols-only-nerd-font` 预先安装。
-2. 首次启动可离线使用内置主题与基础编辑；准备安装时运行 `M-x my/bootstrap-packages`，完成后重启。
+2. 首次启动可离线使用内置主题与基础编辑；准备安装时运行 `M-x my/bootstrap-packages`，其中包含 LSP Mode 与 Python 客户端。安装完成后重启。
 3. 运行 `M-x my/treesit-install-all-grammars` 安装语法库，用 `M-x my/treesit-status` 查看 ABI 与各语法库状态。
 
 ## 核心快捷键

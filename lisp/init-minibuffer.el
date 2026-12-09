@@ -40,9 +40,9 @@
   (completion-category-defaults nil)
   (completion-category-overrides
    '((file (styles basic partial-completion))
-     (eglot-capf (styles my/orderless-eglot basic))))
+     (lsp-capf (styles my/orderless-lsp basic))))
   :config
-  (orderless-define-completion-style my/orderless-eglot
+  (orderless-define-completion-style my/orderless-lsp
     (orderless-matching-styles '(orderless-literal
                                  orderless-prefixes
                                  orderless-initialism

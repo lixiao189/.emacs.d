@@ -2,78 +2,10 @@
 
 (require 'use-package)
 
-(declare-function eglot-alternatives "eglot" (alternatives))
-
-(defun my/eglot-ensure-maybe ()
-  "Arrange automatic LSP startup for small, local files."
-  (when (and buffer-file-name
-             (not (file-remote-p default-directory))
-             (<= (buffer-size) (* 2 1024 1024)))
-    (eglot-ensure)))
-
-(dolist (hook '(c-ts-mode-hook c++-ts-mode-hook c-mode-hook c++-mode-hook
-                python-ts-mode-hook python-mode-hook go-ts-mode-hook go-mode-hook
-                rust-ts-mode-hook rust-mode-hook))
-  (add-hook hook #'my/eglot-ensure-maybe 90))
-
-(use-package eglot
-  :ensure nil
-  :commands eglot-ensure
-  :bind (:map eglot-mode-map
-              ("<f12>" . xref-find-definitions)
-              ("M-<f12>" . xref-find-definitions-other-window)
-              ("S-<f12>" . xref-find-references)
-              ("s-<f12>" . eglot-find-implementation)
-              ("<f2>" . eglot-rename)
-              ("M-O" . eglot-code-action-organize-imports)
-              ("s-." . eglot-code-actions)
-              ("C-c c a" . eglot-code-actions)
-              ("C-c c O" . eglot-code-action-organize-imports)
-              ("C-c c r" . eglot-rename)
-              ("C-c c f" . eglot-format-buffer)
-              ("C-c c d" . xref-find-definitions)
-              ("C-c c R" . xref-find-references)
-              ("C-c c i" . eglot-find-implementation)
-              ("C-c c t" . eglot-find-typeDefinition)
-              ("C-c c I" . eglot-inlay-hints-mode)
-              ("C-c c x" . eglot-reconnect))
-  :custom
-  (eglot-autoshutdown t)
-  (eglot-sync-connect nil)
-  (eglot-connect-timeout 30)
-  (eglot-events-buffer-config '(:size 0 :format full))
-  (eglot-extend-to-xref t)
-  (eglot-report-progress nil)
-  ;; A server such as clangd can advertise newline as an on-type
-  ;; formatting trigger.  Ignoring that capability lets Emacs' electric
-  ;; pairing and indentation handle RET between braces.  Explicit LSP
-  ;; formatting remains available via `eglot-format-buffer' and `eglot-format'.
-  (eglot-ignored-server-capabilities '(:documentOnTypeFormattingProvider))
-  (eglot-workspace-configuration
-   '(:gopls (:usePlaceholders t :staticcheck t :completeUnimported t
-             :analyses (:unusedparams t :shadow t))
-     :rust-analyzer (:cargo (:features "all") :check (:command "clippy")
-                     :procMacro (:enable t))))
-  :config
-  ;; Preserve Eglot's shared server sessions and other built-in contacts.
-  (setf (alist-get '(c-mode c-ts-mode c++-mode c++-ts-mode objc-mode)
-                   eglot-server-programs nil nil #'equal)
-        '("clangd" "--background-index" "--clang-tidy"
-          "--completion-style=detailed" "--header-insertion=iwyu"
-          "--pch-storage=memory")
-        (alist-get '(python-mode python-ts-mode)
-                   eglot-server-programs nil nil #'equal)
-        (eglot-alternatives '(("ty" "server")
-                              ("basedpyright-langserver" "--stdio")
-                              ("pyright-langserver" "--stdio")
-                              ("pylsp")))
-        (alist-get '(go-mode go-dot-mod-mode go-dot-work-mode go-ts-mode
-                            go-mod-ts-mode go-work-ts-mode)
-                   eglot-server-programs nil nil #'equal)
-        '("gopls")
-        (alist-get '(rust-ts-mode rust-mode)
-                   eglot-server-programs nil nil #'equal)
-        '("rust-analyzer")))
+;; The language-server client, completion provider and Flymake wiring live in
+;; `init-lsp'.  This module keeps the editing, formatting and build entry
+;; points for C, C++, Python, Go and Rust.
+(require 'init-lsp)
 
 (declare-function consult-flymake "consult-flymake")
 (declare-function flymake-show-buffer-diagnostics "flymake")
