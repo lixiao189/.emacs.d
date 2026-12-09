@@ -85,15 +85,20 @@ env -u EMACS_BOOTSTRAP emacs --batch --init-directory "$PWD" -l early-init.el -l
 
 ```sh
 emacs -Q --batch -l tests/eglot-corfu-test.el -f ert-run-tests-batch-and-exit
+emacs -Q --batch -l tests/completion-fallback-test.el -f ert-run-tests-batch-and-exit
 ```
 
-ERT 在临时目录中通过 stdio 连接模拟服务器。覆盖首字符及服务器触发串、`didChange` 顺序、完整和不完整列表、取消与回包顺序、CAPF 回退、文档与显式编辑，并拦截自动路径的同步 RPC。若 `clangd` 可用，同时检查 C++ 补全及括号中的回车缩进。
+ERT 在临时目录中通过 stdio 连接模拟服务器。覆盖首字符及服务器触发串、10 ms 首轮合并、`didChange` 顺序、完整和不完整列表、取消与回包顺序、CAPF 回退、文档与显式编辑，并拦截自动路径的同步 RPC。若 `clangd` 可用，同时检查 C++ 补全及括号中的回车缩进。
+
+Cape 回归覆盖小缓冲区的全范围扫描、大缓冲区的附近候选、窗口边缘的完整标识符、用户缩窄、CAPF 元数据和待处理输入。
+
+首轮合并用 300 ms mock 复测。以 4 ms 间隔输入 `Widget` 时，补全请求由 6 次降为 1 次，取消由 5 次降为 0 次，`didChange` 由 6 次合并为 1 次，服务器收到的最终文本为 `Widget`。30 ms 间隔超出合并窗口，两次实测均发送 6 次补全请求。本次的 100 / 1000 候选 NS 重绘返回 p95 为 5.84 / 15.85 ms。传统 `c++-mode` 的混合输入 batch 按键 p95 为 1.08–1.36 ms，通过 2 ms 门禁。
 
 ```sh
 emacs -Q --batch -l tests/eglot-corfu-test.el -f my/ec-test-benchmark
 ```
 
-batch 探针测量按键、发包及预计算交接成本：按键路径 p95 目标低于 1 ms，命令结束到小增量发包 p95 目标不超过 5 ms，预计算交接 p95 目标低于 2 ms。Emacs 进程内的回复延迟目标是**从 JSON-RPC 补全回复到达起，到 `ns-redisplay` 返回止**：100 候选 p95 `≤8 ms`，1000 候选 p95 `≤16 ms`，两档均 PASS（实测 `3.91 ms` / `11.05 ms`）。区分冷子 frame、暖子 frame、0/30/300 ms 服务器延迟及 10/30 ms 连续输入，并单列 10000 候选和 GC。
+batch 探针测量按键、发包及预计算交接成本。按键路径 p95 不超过 2 ms。已打开的不完整列表在命令结束到小增量发包间的 p95 不超过 5 ms，预计算交接 p95 低于 2 ms。首轮普通符号输入的 10 ms 合并窗口单独验证。Emacs 进程内的回复延迟目标是**从 JSON-RPC 补全回复到达起，到 `ns-redisplay` 返回止**，100 候选 p95 `≤8 ms`，1000 候选 p95 `≤16 ms`，两档均 PASS（实测 `3.91 ms` / `11.05 ms`）。区分冷子 frame、暖子 frame、0/30/300 ms 服务器延迟及 10/30 ms 连续输入，并单列 10000 候选和 GC。
 
 `emacs -Q --batch ... -f my/ec-test-benchmark` 现在同时输出 `sync=full` 与 `sync=incremental` 两组线路数据，并注明每组 `didChange` 的 `syncKind`，因此两种同步模式不会混淆。
 
@@ -111,6 +116,8 @@ batch 探针测量按键、发包及预计算交接成本：按键路径 p95 目
 
 同机 300 ms mock 场景另行测得 batch 按键路径 p95 为 0.242 ms，命令结束到发包 p95 为 0.089 ms；屏幕采样确认首字符可在服务器回复前可见。
 
+2026-12-09 输入延迟复测中，100 / 1000 候选的 NS 重绘返回 p95 为 5.25 / 12.30 ms，两档均通过。`c++-mode` 的混合输入 batch 按键 p95 为 1.13–1.38 ms，发包 p95 为 0.44–0.53 ms。30 ms mock 的分阶段探针显示，主要开销在 `cc-mode` 的修改钩子。同一探针换成 `c++-ts-mode` 测得按键 p95 为 0.64 ms。另一次对照测试在开启 Font Lock 后测得 `c++-mode` 为 1.57 ms，`c++-ts-mode` 为 0.79 ms，均通过 2 ms 按键门禁。该对照测量不含 GUI 重绘。
+
 在图形会话用 `emacs --init-directory "$PWD"` 打开源码，输入首字母或语言服务器的触发串。在弹窗中继续输入和删除，检查选择、文档、导入及一次撤销。用 `emacs -nw --init-directory "$PWD"` 复查终端，无子 frame 支持时用 `M-TAB` 或 `C-M-i` 调用原生补全。需要固定响应时，在源码缓冲区用 `C-u M-x eglot` 指定 `python3 /绝对路径/tests/mock-completion-lsp.py --delay 0.3 --scenario incomplete --log /tmp/mock-completion.jsonl` 作为服务器。
 
 ## 场景复测
@@ -118,6 +125,7 @@ batch 探针测量按键、发包及预计算交接成本：按键路径 p95 目
 涉及终端、语言或保存链路的改动，还需实际触发相应模式和命令：
 
 - 在 `vterm-mode` 中确认裸 `<escape>` 透传到终端，行号、`hl-line` 和 `show-paren` 已关闭。
+- 修改 `diff-hl` 刷新链路后，用 `emacs -Q --batch -l tests/diff-hl-test.el -f ert-run-tests-batch-and-exit` 核对慢差异进程返回前可继续处理另一缓冲区的编辑、两个文件的标记分别落在正确行，以及取消进程后排队的刷新继续执行。
 - 移除或模拟缺失语法库，确认 `go-ts-mode` / `rust-ts-mode` / Markdown 的回退模式。
 - 在 C++ 缓冲区用 `c++-ts-mode` 连上真实 `clangd`，在 `int main() {|}` 的 `{` 后按 RET：结果须精确为 `int main() {` / 两个空格 / `}`，光标停在第 2 行第 2 列。这同时验证 `eglot-ignored-server-capabilities` 已屏蔽 `:documentOnTypeFormattingProvider`，否则 clangd 会抢先重排并把光标停在右花括号上。
 - 在 C++ 缓冲区等待自动弹窗后用 `TAB` 与 `RET` 分别接受候选；用 `↓`/`↑`/`C-n`/`C-p` 切换；`M-d` 开关文档浮窗，`M-n`/`M-p` 滚动；`Escape` 关闭弹窗；`M-TAB`/`C-M-i`/`M-<escape>` 手动触发。

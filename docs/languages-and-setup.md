@@ -37,15 +37,23 @@ brew install emacs-plus@31 ripgrep fd git cmake libtool
 
 Eglot 自动启动只挂在上述语言的源码模式。缓冲区须访问本地文件，且 `buffer-size` 不超过 `2 × 1024 × 1024`。连接为异步，超时 30 秒。Python 会选取最近一个带可执行 `.venv/bin/python` 的父目录，把该虚拟环境加入当前缓冲区的可执行文件搜索路径。Project 还识别 `.project`，项目切换菜单可查找文件、搜索项目、打开 Magit、终端或 Dired。
 
+### 语法诊断
+
+语言服务器在独立进程里检查源码。Eglot 接收服务器推送的诊断，或在服务器支持时异步请求诊断。输入可以在服务器回复前继续。Eglot 和 Flymake 在 Emacs 主线程转换结果并绘制标记，单次返回大量诊断时仍可能造成短暂停顿。图形窗口使用右 fringe。诊断跳转和列表见[快捷键参考](keybindings.md#lsp诊断与格式化)。
+
 ### 补全（与 VS Code 对齐）
 
-**Eglot 托管区。** 支持 Corfu 弹窗时，输入第一个符号字符或服务器声明的触发串后立即安排异步补全，响应到达后展示候选。已打开的完整列表在同一字段内本地收窄。不完整列表在继续输入时先向服务器送出异步刷新，随后在同一 worker 内用现有候选本地过滤并立即展示。首个候选默认选中，显式确认后才写入文本。`M-d` 打开文档后才按需异步 resolve，确认候选时可同步补齐插入所需的编辑。一些终端没有子 frame 支持，此时沿用 Emacs 原生手动补全。
+**Eglot 托管区。** 支持 Corfu 弹窗时，普通符号输入停顿 10 ms 后发起首轮异步补全。更密集的按键会重置计时器，只发送最新位置的请求。服务器声明的触发串和手动补全在命令返回后立即安排。已打开的完整列表在同一字段内本地收窄。不完整列表在继续输入时先向服务器送出异步刷新，随后在同一 worker 内用现有候选本地过滤并立即展示。首个候选默认选中，显式确认后才写入文本。`M-d` 打开文档后才按需异步 resolve，确认候选时可同步补齐插入所需的编辑。一些终端没有子 frame 支持，此时沿用 Emacs 原生手动补全。 [VS Code 快速建议延迟](https://github.com/microsoft/vscode/blob/main/src/vs/editor/common/config/editorOptions.ts)
 
 **常规 Corfu。** `prog-mode`、`shell-mode`、`eshell-mode` 和 `conf-mode` 中启用 Corfu，未受 Eglot 桥接控制时沿用 0.25 秒延迟和两个字符的阈值。完整键位见 [快捷键参考](keybindings.md#代码补全)。
 
-- Eglot 没有匹配项时，自动回退可尝试本地文件（`cape-file`）、当前缓冲区的单词（`my/cape-dabbrev`）和语言关键字（`cape-keyword`）。有待处理的按键时跳过 dabbrev 扫描。手动触发也允许模式提供的其他 CAPF 和远程文件路径。
+- Eglot 没有匹配项时，自动回退可尝试本地文件（`cape-file`）、当前缓冲区的单词（`my/cape-dabbrev`）和语言关键字（`cape-keyword`）。日常单词补全在缓冲区超过 102,400 字符时扫描光标前后约 20,480 字符，有待处理的按键时跳过扫描。要查找较远的单词，可显式运行 `M-x cape-dabbrev`。手动触发也允许模式提供的其他 CAPF 和远程文件路径。
 - 补全缓冲区使用局部 `completion-ignore-case` 为 `t`，所以小写缩写能命中驼峰符号（`wid` → `Widget`）；Orderless 自定义样式 `my/orderless-eglot` 组合 literal、prefixes、initialism 与 flex 四种匹配，并以 `basic` 兜底。
 - LSP 的 snippet 由 yasnippet 展开；`yas-minor-mode` 已安装才会向服务器声明 `snippetSupport`，占位符跳转沿用 `TAB`。
+
+### Git 差异标记
+
+本地 Git 文件的 `diff-hl` 使用 Emacs 31 的异步差异进程。编辑时差异标记在空闲后刷新，图形窗口使用左 fringe，终端使用 margin。
 
 ### 保存自动格式化
 

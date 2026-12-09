@@ -3,6 +3,7 @@
 ;;; Code:
 
 (require 'use-package)
+(require 'cl-lib)
 
 (defvar vterm-buffer-name)
 (declare-function vterm-send-escape "vterm" ())
@@ -13,6 +14,7 @@
 (declare-function diff-hl-update "diff-hl" ())
 (declare-function diff-hl-dired-update "diff-hl-dired" ())
 (declare-function diff-hl-magit-post-refresh "diff-hl" ())
+(declare-function vc-exec-after "vc-dispatcher" (code &optional okstatus proc))
 
 (defvar my/vterm-escape-map
   `((t . ,(define-keymap "<escape>" #'vterm-send-escape)))
@@ -130,6 +132,47 @@
         (cond ((bound-and-true-p diff-hl-mode) (diff-hl-update))
               ((bound-and-true-p diff-hl-dired-mode) (diff-hl-dired-update)))))))
 
+(defvar my/diff-hl-updating nil)
+(defvar my/diff-hl-pending-buffers nil)
+
+(defun my/diff-hl-finish-update ()
+  "Release the shared diff buffers and run queued refreshes."
+  (let ((buffers (nreverse my/diff-hl-pending-buffers)))
+    (setq my/diff-hl-updating nil
+          my/diff-hl-pending-buffers nil)
+    (dolist (buffer buffers)
+      (when (buffer-live-p buffer)
+        (with-current-buffer buffer
+          (when (bound-and-true-p diff-hl-mode)
+            (condition-case-unless-debug err
+                (diff-hl-update)
+              (error (message "Diff-hl refresh failed: %s"
+                              (error-message-string err))))))))))
+
+(defun my/diff-hl-serialize-update (update)
+  "Keep UPDATE's shared result buffers available until their diffs are read."
+  (if my/diff-hl-updating
+      (cl-pushnew (current-buffer) my/diff-hl-pending-buffers :test #'eq)
+    (setq my/diff-hl-updating t)
+    (unwind-protect
+        (funcall update)
+      ;; Both VC diff and flydiff reuse their output buffers across source
+      ;; buffers.  Wait for both working and reference output, including
+      ;; failures.  Continue after the existing result readers have run.
+      (let* ((processes (delq nil (mapcar #'get-buffer-process
+                                        '(" *diff-hl* " " *diff-hl-diff*" " *diff-hl-reference* "))))
+             (remaining (length processes)))
+        (if processes
+            (dolist (process processes)
+              (vc-exec-after
+               (lambda ()
+                 (when (zerop (cl-decf remaining))
+                   (run-at-time 0 nil #'my/diff-hl-finish-update)))
+               nil process))
+          (if my/diff-hl-pending-buffers
+              (run-at-time 0 nil #'my/diff-hl-finish-update)
+            (setq my/diff-hl-updating nil)))))))
+
 (use-package diff-hl
   :if (or (locate-library "diff-hl") use-package-always-ensure)
   :hook ((prog-mode . diff-hl-mode)
@@ -143,10 +186,12 @@
          ("C-c g =" . diff-hl-show-hunk))
   :custom
   (diff-hl-side 'left)
+  (diff-hl-update-async t)
   (diff-hl-fringe-bmp-function (lambda (_type _position) 'my-diff-hl-bar))
   :config
   (when (fboundp 'define-fringe-bitmap)
     (define-fringe-bitmap 'my-diff-hl-bar [3] nil 2 '(center t)))
+  (advice-add 'diff-hl--update :around #'my/diff-hl-serialize-update)
   (diff-hl-flydiff-mode 1)
   (if (and (not (display-graphic-p)) (not (daemonp)))
       (diff-hl-margin-mode 1)

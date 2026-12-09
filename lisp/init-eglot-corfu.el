@@ -99,6 +99,8 @@
 (defvar-local my/ec-trace-index 0)
 (defvar-local my/ec-trace-time 0.0)
 (defconst my/ec-trace-start (current-time))
+(defconst my/ec-quick-suggest-delay 0.01
+  "Seconds of quiet before typing starts an initial completion request.")
 
 (define-error 'my/ec-abi-error "Eglot/Corfu completion interface mismatch")
 (define-error 'my/ec-capability-error "Server does not support completion")
@@ -325,18 +327,41 @@ failed or exhausted flush keeps its retryable state for the next one."
     (when-let* ((context (my/ec-state-context state)))
       (setf (my/ec-state-timer state) (run-at-time (or delay 0) nil #'my/ec-work state context)))))
 
+(defun my/ec-edit-trigger (state intent)
+  "Return the server trigger string inserted by edit INTENT, if any."
+  (let ((change (nth 1 (and (consp intent) intent))))
+    (when (if (consp change)
+              (and (= (nth 1 change) (point)) (> (nth 1 change) (car change)))
+            (and (eq change 'complex) (> (point) (nth 2 intent))))
+      (my/ec-suffix state (point)))))
+
+(defun my/ec-quick-suggest-p (state intent trigger)
+  "Non-nil when INTENT should reset the initial quick-suggest timer.
+TRIGGER is the trigger string already derived from INTENT."
+  (let ((change (nth 1 (and (consp intent) intent))))
+    (and (null trigger) (null (my/ec-state-response state))
+         (null (my/ec-owned-view state))
+         (consp change) (= (nth 2 change) 0)
+         (= (nth 1 change) (point)) (< (nth 0 change) (nth 1 change))
+         (memq (char-syntax (or (char-before) ?\s)) '(?w ?_)))))
+
 (defun my/ec-queue (state intent)
   (unless (eq my/ec-owner state) (my/ec-reset-owner))
   (cl-incf (my/ec-state-generation state))
   (my/ec-cancel state 'completion)
   (my/ec-clear-doc state)
   (when-let* ((timer (my/ec-state-timer state))) (cancel-timer timer))
-  (setf (my/ec-state-context state) (my/ec-capture state)
-        (my/ec-state-timer state) nil (my/ec-state-ready state) nil
-        (my/ec-state-retry state) nil (my/ec-state-refresh state) nil
-        (my/ec-state-intent state) intent (my/ec-state-manual state) (eq intent 'manual))
-  (setq my/ec-owner state)
-  (my/ec-schedule state))
+  (let* ((context (my/ec-capture state))
+         (trigger (my/ec-edit-trigger state intent))
+         (delay (if (my/ec-quick-suggest-p state intent trigger)
+                    my/ec-quick-suggest-delay 0)))
+    (setf (my/ec-context-trigger context) trigger
+          (my/ec-state-context state) context
+          (my/ec-state-timer state) nil (my/ec-state-ready state) nil
+          (my/ec-state-retry state) nil (my/ec-state-refresh state) nil
+          (my/ec-state-intent state) intent (my/ec-state-manual state) (eq intent 'manual))
+    (setq my/ec-owner state)
+    (my/ec-schedule state delay)))
 
 (defun my/ec-continuous-p (response before change)
   "Check that CHANGE only extends the original field or retracts that extension."
@@ -480,16 +505,13 @@ context, so a newer reentrant generation is never clobbered."
   (my/ec-field context)
   (cl-block my/ec-start
   (let* ((change (nth 1 (and (consp intent) intent)))
-         (inserted (if (consp change) (and (= (nth 1 change) (point))
-                                          (> (nth 1 change) (car change)))
-                     (and (eq change 'complex) (> (point) (nth 2 intent)))))
-         (trigger (and inserted (my/ec-suffix state (point))))
+         (trigger (my/ec-context-trigger context))
          (anchor (my/ec-suffix state (my/ec-context-beg context)))
          (response (my/ec-state-response state))
          (manual (eq intent 'manual))
          (member-delete (and anchor (consp change) (= (car change) (cadr change))
                              (eql (point) (nth 3 intent)))))
-    (setf (my/ec-context-anchor context) anchor (my/ec-context-trigger context) trigger)
+    (setf (my/ec-context-anchor context) anchor)
     (unless (my/ec-capable-p)
       (my/ec-stand-down)
       (cl-return-from my/ec-start nil))

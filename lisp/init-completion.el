@@ -24,10 +24,57 @@
   "Make in-buffer completion case-insensitive, as in VS Code."
   (setq-local completion-ignore-case t))
 
+(defvar my/cape-dabbrev-full-scan-limit (* 100 1024)
+  "Buffers larger than this many characters use a windowed dabbrev scan.
+`cape-dabbrev' scans the whole current buffer and keeps every
+matching expansion.  Its cost grows with both buffer size and the
+number of shared prefixes, so a large identifier-dense file can stall
+completion for seconds.  Short buffers keep the exact full-buffer
+scan; larger ones only look around point.  `buffer-size' and
+`point' are character counts.")
+
+(defvar my/cape-dabbrev-window (* 20 1024)
+  "Characters scanned on each side of point for windowed dabbrev.
+This keeps nearby candidates available in large buffers without an
+O(buffer) scan on every completion request.")
+
+(defun my/cape-dabbrev--scoped (capf)
+  "Restrict CAPF's candidate scan to a window around point.
+The window is widened to whole words at both edges, so a symbol that
+straddles the boundary is scanned intact instead of offering a
+truncated candidate.  Only the completion-table query is narrowed; the
+field bounds and metadata are untouched, so Corfu still sees an
+ordinary Capf result.  A labeled `with-restriction' is required because
+`dabbrev--try-find' calls `widen' internally; a plain
+`save-restriction'/`narrow-to-region' would not bound the scan."
+  (let ((table (nth 2 capf)))
+    (setf (nth 2 capf)
+          (lambda (string pred action)
+            (if (or (eq action 'metadata) (eq (car-safe action) 'boundaries))
+                (funcall table string pred action)
+              (let ((lo (save-excursion
+                          (goto-char (max (point-min) (- (point) my/cape-dabbrev-window)))
+                          (skip-syntax-backward "w_")
+                          (point)))
+                    (hi (save-excursion
+                          (goto-char (min (point-max) (+ (point) my/cape-dabbrev-window)))
+                          (skip-syntax-forward "w_")
+                          (point))))
+                (with-restriction lo hi :label 'my/cape-dabbrev
+                  (funcall table string pred action))))))
+    capf))
+
 (defun my/cape-dabbrev ()
-  "Complete words from this buffer when user input is not pending."
+  "Complete words from this buffer when user input is not pending.
+Buffers larger than `my/cape-dabbrev-full-scan-limit' characters are
+scanned only `my/cape-dabbrev-window' characters around point to avoid
+an O(buffer) stall.  For an explicit full-buffer completion of a large
+file use its stock interactive command, `M-x cape-dabbrev'."
   (unless (input-pending-p)
-    (cape-dabbrev)))
+    (let ((capf (cape-dabbrev)))
+      (if (and capf (> (buffer-size) my/cape-dabbrev-full-scan-limit))
+          (my/cape-dabbrev--scoped capf)
+        capf))))
 
 (defun my/eglot-setup-capf ()
   "Coordinate the buffer-local Eglot and Corfu completion lifecycle."

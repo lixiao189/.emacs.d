@@ -18,15 +18,29 @@
 | `lisp/init-dev.el` | Eglot、Flymake、Eldoc、多语言格式化与编译入口 |
 | `docs/` | 使用者参考：快捷键、环境与语言支持、验证流程 |
 
+## Herdr 协作
+
+- 先读 `~/.config/herdr-app/AGENTS.md`，有 `AGENTS.local.md` 时一并读取。用 `hc --skill` 核对 Core 的调度命令，用 `hc ls --table` 查看现有终端。`herdr-app` 管窗口，`hc` 管 Pi 会话。
+- 主控负责拆分任务、划定文件归属、审阅差异和运行最终门禁。按独立故障链路分工，例如诊断与 Flymake、Eglot/Corfu 补全、其他输入钩子。各 Pi 在明确的文件范围内工作；同一文件可能被多个任务修改时，先并行只读排查，再由主控指定一个写入者或依次实施。默认由主控处理跨模块修改和用户文档。
+- 实现每个新需求、排查每个新问题都用 `hc run` 启动新的交互式 Pi，会话名应体现任务。既有 Pi 会话只用于它正在处理的同一任务的追问、修订或复测。启动时省略 `--continue`、`--resume`、`--session` 和 `--fork`，也不使用 `pi -p`。
+- 把目标、可写文件、要保留的行为、验证命令和汇报目标放进首条任务。以下命令从 Herdr 的主控终端在仓库根目录运行。
+
+  ```sh
+  hc run --bg --json --name emacs-diagnostics --cwd "$PWD" -- pi \
+    "核对 Eglot/Flymake 的诊断链路。仅可编辑 lisp/init-dev.el。请附复现、变更和验证结果；不要提交或启动子代理。完成或卡住时用 hc send $HC_TERMINAL_ID 汇报。"
+  ```
+
+- 记录返回的终端地址。启动失败时先用 `hc get <地址>` 和 `hc read <地址> --lines 40` 核对状态与任务是否送达。协作者工作期间继续独立工作；需要汇报时用 `hc wait --children all`，或用 `hc wait <地址>` 等待指定会话。同任务追加要求用 `hc send <地址> "…"`。主控核对实际差异和测试输出，只清理本轮由自己创建且已验收的终端。
+
 ## 架构不变量
 
 - 保留 `my/restore-file-name-handlers` 在 `after-init-hook` 深度 `-99` 的恢复顺序。合并启动期间新增的处理器，并在 `recentf` 和命令行文件处理之前恢复 `.gz` 和 TRAMP 支持。
 - 常规启动须离线可用。第三方包用 `locate-library` 或显式 bootstrap 条件防护，缺包时保留内置 `modus-vivendi-tinted` 与基本编辑能力。安装由 `M-x my/bootstrap-packages` 显式触发并刷新 quickstart，或在安装会话设置 `EMACS_BOOTSTRAP=1`，完成后运行 `M-x my/update-package-quickstart`。普通启动取消该环境变量。
 - 保持 `use-package-always-defer t`。新增包通过命令、绑定或实际使用场景的 hook 加载，避免把功能带入冷启动。保留必要的启动组件及其加载顺序。
 - 补全链路保持延迟加载。Corfu 挂 prog/shell/eshell/conf 模式。Cape 在 Corfu 激活后可用，Yasnippet 按需加载。`my/eglot-setup-capf` 协调 `eglot-managed-mode-hook` 和 `corfu-mode-hook`，用 `remq` 保留其他 CAPF 及原顺序，重复运行和退出均须幂等。补全缓冲区局部设置 `completion-ignore-case` 为 `t`，Eglot 保留 `:documentOnTypeFormattingProvider` 屏蔽。
-- Eglot 受管且 Corfu 支持弹窗时，普通按键只记录状态，命令返回后发送 `didChange` 与异步 completion。已开弹窗的 CAPF 始终读取快照，不完整表同时异步刷新。以 generation、point、tick、window 和 server 等条件拒绝过期响应。自动补全及文档更新禁止同步 completion/resolve，显式确认可以执行必要的 resolve。升级 Eglot、jsonrpc 或 Corfu 后重跑私有接口与 mock 门禁。
-- 保留普通 Corfu 的 `corfu-auto-trigger ""`、0.25 秒和 2 字符阈值。`corfu-popupinfo-delay` 为 `'(nil . 0.5)`，`corfu-popupinfo-hide` 为 `t`。`cape-dabbrev-buffer-function` 为 `#'current-buffer`，用 `my/cape-dabbrev` 在 `input-pending-p` 时跳过扫描。
-- 图标统一使用 `nerd-icons`，禁止引入 `all-the-icons`。GUI 的 `diff-hl` 使用左 fringe，`flymake` 使用右 fringe。TTY 的 `diff-hl` 使用 margin。
+- Eglot 受管且 Corfu 支持弹窗时，普通按键只记录状态，命令返回后发送 `didChange` 与异步 completion。快照和弹窗均未出现时，普通符号输入重置 10 ms 的首轮自动补全计时器。服务器触发串、手动请求和已有弹窗或快照的处理沿用零延迟调度。已开弹窗的 CAPF 始终读取快照，不完整表同时异步刷新。以 generation、point、tick、window 和 server 等条件拒绝过期响应。自动补全及文档更新禁止同步 completion/resolve，显式确认可以执行必要的 resolve。升级 Eglot、jsonrpc 或 Corfu 后重跑私有接口与 mock 门禁。
+- 保留普通 Corfu 的 `corfu-auto-trigger ""`、0.25 秒和 2 字符阈值。`corfu-popupinfo-delay` 为 `'(nil . 0.5)`，`corfu-popupinfo-hide` 为 `t`。`cape-dabbrev-buffer-function` 为 `#'current-buffer`，用 `my/cape-dabbrev` 在 `input-pending-p` 时跳过扫描。大缓冲区的扫描窗口使用带标签的 `with-restriction`，确保 Emacs 内部的 `widen` 无法解除边界。
+- 图标统一使用 `nerd-icons`，禁止引入 `all-the-icons`。GUI 的 `diff-hl` 使用左 fringe，`flymake` 使用右 fringe。TTY 的 `diff-hl` 使用 margin。Diff-hl 在本地用异步差异进程刷新，上一组结果读完后再启动排队的刷新，防止复用同一输出缓冲区时标记错位。
 - 图标码位必须由只含图标的 `Symbols Nerd Font Mono` 渲染，不能用编程字体。`my/setup-fonts` 通过前置 `my/nerd-icon-char-ranges`（仅含 `nerd-icons` 使用的私用区 PUA 码位，不拦截普通 Unicode 符号）的 fontset 映射实现，并同步 `nerd-icons-font-family`；编程字体保留给正文和中文字形，并在每个图形 frame（含 daemon 新建 frame）上重新应用。GUI 正文用系统自带 `SF Mono` / `Menlo`，`han` 用 `PingFang SC`，不引入需要额外安装的编程字体。
 - 图标字体缺失时仅允许 `my/ensure-nerd-icon-font` 补装：限交互式图形 frame、`locate-library` 命中 `nerd-icons`、字体已存在时不 `require`、单会话防重入标记，并用 `condition-case` 包住 `(require 'nerd-icons nil t)` 与 `(nerd-icons-install-fonts t)`，保证离线启动从不报错。
 - 按 `treesit-language-available-p` 检查每个模式的全部语法库，再写入 `treesit-enabled-modes`。保留缺库和超大缓冲区回退，以及 Markdown 双语法检查。

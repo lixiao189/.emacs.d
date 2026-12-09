@@ -1223,3 +1223,24 @@ Each mode is labelled in the output so the two runs cannot be confused."
     (my/ec-test-wait (lambda () (member "Wizard" corfu--candidates)))
     (should (equal (my/ec-candidate) "Widget"))
     (should (= corfu--index 2))))
+
+(ert-deftest my/ec-quick-suggest-delays-plain-first-typing ()
+  ;; A plain first typed character schedules a resettable quick-suggest
+  ;; timer.  Widening only that timer keeps the burst injection below the
+  ;; real 10ms schedule, so the assertions never race the millisecond clock.
+  (my/ec-test-with-server ("" '("--delay" "0.3" "--count" "100" "--sync-kind" "2"))
+    (let ((delays nil) (actual (symbol-function 'run-at-time)))
+      (cl-letf (((symbol-function 'run-at-time)
+                 (lambda (time repeat function &rest args)
+                   (when (eq function #'my/ec-work)
+                     (push time delays)
+                     (when (equal time my/ec-quick-suggest-delay) (setq time 0.5)))
+                   (apply actual time repeat function args))))
+        (mapc #'my/ec-test-type "Widget")
+        (should (equal delays (make-list 6 my/ec-quick-suggest-delay)))
+        (should-not (my/ec-test-completions))
+        (my/ec-test-draw))
+      (should (= 1 (length (my/ec-test-completions))))
+      (should (= 1 (length (my/ec-test-didchanges))))
+      (should (= 0 (my/ec-test-count "$/cancelRequest")))
+      (my/ec-test-wire (car (my/ec-test-completions)) "Widget" 6 1))))
