@@ -3,26 +3,22 @@
 (require 'cl-lib)
 (require 'subr-x)
 (require 'thingatpt)
+(require 'init-eglot-corfu-eglot)
+(require 'init-eglot-corfu-txn)
 
-;; Loaded by init-completion after both packages are active.  Keep their
-;; private interfaces here so an upgrade has a single integration boundary.
+;; Loaded by init-completion after both packages are active, this file is the
+;; single deferred entry point and the coordinator: it owns the request/state
+;; machine, the completion policy and the Corfu-facing scheduling.  The Eglot
+;; and jsonrpc private interfaces live in `init-eglot-corfu-eglot', and the
+;; confirmed edit transaction lives in `init-eglot-corfu-txn'.  Both are loaded
+;; only through this file and neither depends on it.
 (declare-function eglot-managed-p "eglot" ())
 (declare-function eglot-current-server "eglot" ())
 (declare-function eglot-server-capable "eglot" (&rest features))
 (declare-function eglot-completion-at-point "eglot" ())
-(declare-function eglot--TextDocumentPositionParams "eglot" ())
-(declare-function eglot--signal-textDocument/didChange "eglot" ())
-(declare-function eglot--capf-session-flush "eglot" (&optional _))
-(declare-function eglot--request "eglot" (server method params &rest args))
-(declare-function eglot--format-markup "eglot" (markup &optional mode))
-(declare-function eglot--pos-to-lsp-position "eglot" (&optional pos))
-(declare-function eglot-range-region "eglot" (range &optional markers))
-(declare-function eglot--snippet-expansion-fn "eglot" ())
 (declare-function jsonrpc-running-p "jsonrpc" (server))
-(declare-function jsonrpc-notify "jsonrpc" (server method params))
 (declare-function info-complete-symbol "info" (&optional arg))
 (declare-function jsonrpc-async-request "jsonrpc" (server method params &rest args))
-(declare-function jsonrpc--remove "jsonrpc" (server id &optional deferred-spec))
 (declare-function corfu--in-region "corfu" (&rest args))
 (declare-function corfu-auto--post-command "corfu-auto" ())
 (declare-function corfu-popupinfo-toggle "corfu-popupinfo" ())
@@ -42,10 +38,6 @@
 (declare-function corfu-popupinfo--get-documentation "corfu-popupinfo" (candidate))
 (declare-function cape--bounds "cape" (thing))
 
-(defvar eglot--capf-session)
-(defvar eglot--recent-changes)
-(defvar eglot--docver)
-(defvar eglot-advertise-cancellation)
 (defvar corfu-mode)
 (defvar corfu-map)
 (defvar corfu-auto)
@@ -87,10 +79,12 @@
 (defvar my/ec-owner nil "The state owning the selected completion context.")
 (defvar my/ec-quitting nil)
 (defvar my/ec-replaying nil)
-(defvar my/ec-rpc-scope nil)
 (defvar my/ec-prefix-only nil)
 (defvar my/ec-confirmation nil)
-(defvar my/ec-inserted nil "Text inserted by the current bridge confirmation.")
+(defvar my/ec-inserted nil
+  "Text inserted by the current bridge confirmation.
+Bound around a confirmation so `corfu--insert' can return the text the
+bridge wrote, and cleared again on rollback.")
 (defvar my/ec-raw-insert nil "When non-nil, `my/ec-confirm' delegates immediately.")
 (defvar-local my/ec-disabled nil)
 (defvar-local my/ec-suspended-auto nil)
@@ -102,8 +96,28 @@
 (defconst my/ec-quick-suggest-delay 0.01
   "Seconds of quiet before typing starts an initial completion request.")
 
-(define-error 'my/ec-abi-error "Eglot/Corfu completion interface mismatch")
-(define-error 'my/ec-capability-error "Server does not support completion")
+(defconst my/ec-local-hooks
+  '((pre-command-hook my/ec-pre -90)
+    (post-command-hook my/ec-post 95)
+    (before-change-functions my/ec-before-change -90)
+    (after-change-functions my/ec-after-change -90)
+    (kill-buffer-hook my/ec-uninstall nil)
+    (change-major-mode-hook my/ec-uninstall nil)
+    (before-revert-hook my/ec-reset-buffer nil)
+    (after-set-visited-file-name-hook my/ec-reset-buffer nil))
+  "Buffer-local hooks the bridge installs while it owns completion.
+One list keeps installation and both removal paths in step; the depths
+preserve the relative order the bridge relies on.")
+
+(defun my/ec-install-hooks ()
+  "Install every buffer-local bridge hook."
+  (pcase-dolist (`(,hook ,function ,depth) my/ec-local-hooks)
+    (add-hook hook function depth t)))
+
+(defun my/ec-remove-hooks ()
+  "Remove every buffer-local bridge hook."
+  (pcase-dolist (`(,hook ,function ,_) my/ec-local-hooks)
+    (remove-hook hook function t)))
 
 (defun my/ec-log (state stage &rest counts)
   (when my/ec-trace-enabled
@@ -172,49 +186,12 @@
 (defun my/ec-busy-p (state)
   (or (input-pending-p) (my/ec-state-command state)))
 
-(defun my/ec-capable-p ()
-  "Return non-nil when the current Eglot server offers completion.
-A server without `:completionProvider' legitimately answers with a
-nil CAPF, so this must be checked separately from the ABI probe."
-  (and (eglot-managed-p) (eglot-server-capable :completionProvider)))
-
 (defun my/ec-standdown-p ()
   "Non-nil when the bridge must hand completion back to stock.
 The buffer is still Eglot-managed and Corfu is enabled, but the server
 no longer offers `:completionProvider', e.g. because it was added to
 `eglot-ignored-server-capabilities' after the bridge was installed."
-  (and my/eglot-corfu-mode corfu-mode (eglot-managed-p)
-       (not (eglot-server-capable :completionProvider))))
-
-(defun my/ec-flush-changes ()
-  "Send pending changes for this buffer and connection.
-Return non-nil when the change is still pending: either edits were
-recorded while the notification was being sent, or delivery failed
-with an uncertain outcome.  A failed delivery marks the document for
-a full resynchronization, so a retry never replays an incremental
-edit the server may already have applied."
-  (when (and eglot--recent-changes (eglot-managed-p) (eglot-current-server))
-    (let* ((buffer (current-buffer))
-           (server (eglot-current-server))
-           (version eglot--docver)
-           (failed nil) (pending nil))
-      (condition-case nil
-          (eglot--signal-textDocument/didChange)
-        (error (setq failed t)))
-      (when (buffer-live-p buffer)
-        (with-current-buffer buffer
-          (when (eq server (eglot-current-server))
-            ;; Eglot clears `eglot--recent-changes' only after
-            ;; `jsonrpc-notify' returns.  A non-nil value here means
-            ;; the server may or may not hold the incremental edit.
-            (when (and failed eglot--recent-changes)
-              (setq eglot--recent-changes :emacs-messup))
-            ;; Eglot cleared the queue, so an edit recorded meanwhile
-            ;; would otherwise be lost.
-            (when (> eglot--docver version)
-              (setq eglot--recent-changes :emacs-messup))
-            (setq pending (not (null eglot--recent-changes))))))
-      pending)))
+  (and my/eglot-corfu-mode corfu-mode (my/ec-eglot-standdown-p)))
 
 (defun my/ec-sync-changes ()
   "Flush pending changes until the server has received all of them.
@@ -230,15 +207,6 @@ Return non-nil when the current buffer and its server are in sync."
 Return non-nil when the server received every pending change.  A
 failed or exhausted flush keeps its retryable state for the next one."
   (condition-case nil (my/ec-sync-changes) (error nil)))
-
-(defun my/ec-cancel-id (server id)
-  (when id
-    (condition-case nil
-        (progn
-          (jsonrpc--remove server id)
-          (when (and eglot-advertise-cancellation (jsonrpc-running-p server))
-            (jsonrpc-notify server '$/cancelRequest (list :id id))))
-      (error nil))))
 
 (defun my/ec-cancel (state slot)
   (let ((request (if (eq slot 'doc) (my/ec-state-doc-request state)
@@ -529,31 +497,19 @@ context, so a newer reentrant generation is never clobbered."
           (and (consp change) (or (> (point) (my/ec-context-beg context))
                                   member-delete (and anchor response))))
       (let ((kind (cond (trigger 2) ((and response (not manual)) 3) (t 1))))
-        (my/ec-log state 'didChange eglot--docver)
+        (my/ec-log state 'didChange (my/ec-eglot-docver))
         ;; Never let a completion reference text the server has not received.
         (if (not (my/ec-sync-changes))
             (my/ec-retry state)
           (when (and (my/ec-exact-p state context t) (not (my/ec-busy-p state)))
-            (setf (my/ec-context-version context) eglot--docver
+            (setf (my/ec-context-version context) (my/ec-eglot-docver)
                   (my/ec-state-intent state) nil (my/ec-state-refresh state) intent)
             (my/ec-send state context kind
-                        (append (eglot--TextDocumentPositionParams)
+                        (append (my/ec-eglot-position-params)
                                 (list :context (if trigger
                                                    (list :triggerKind kind :triggerCharacter trigger)
                                                  (list :triggerKind kind)))))))))
      (t (my/ec-reset state))))))
-
-(defun my/ec-proxy (item)
-  (let ((label (and (proper-list-p item) (plist-get item :label)))
-        (text (and (proper-list-p item) (plist-get item :insertText))))
-    (when (stringp label)
-      (let ((proxy (if (or (eql (plist-get item :insertTextFormat) 2)
-                           (plist-get item :textEdit) (not (stringp text)) (string-empty-p text))
-                       (string-trim-left label) text)))
-        (unless (string-empty-p proxy)
-          (setq proxy (copy-sequence proxy))
-          (put-text-property 0 1 'eglot--lsp-item item proxy)
-          proxy)))))
 
 (defun my/ec-shape (state context)
   "Normalize one bounded slice of the raw completion response."
@@ -597,16 +553,6 @@ context, so a newer reentrant generation is never clobbered."
       (cl-decf remaining)
       (my/ec-shape state context))))
 
-(defun my/ec-guard-rpc (original server method &rest args)
-  (when (and my/ec-rpc-scope (eq server (cdr my/ec-rpc-scope))
-             (eq (current-buffer) (car my/ec-rpc-scope)))
-    (signal 'my/ec-abi-error (list method)))
-  (apply original server method args))
-
-(defun my/ec-item (proxy)
-  (and (stringp proxy) (> (length proxy) 0)
-       (get-text-property 0 'eglot--lsp-item proxy)))
-
 (defun my/ec-candidate ()
   (and (>= corfu--index 0) (nth corfu--index corfu--candidates)))
 
@@ -618,7 +564,7 @@ context, so a newer reentrant generation is never clobbered."
     (cond
      ((or (not resolve) (gethash item cache)) (funcall original proxy))
      ((when-let* ((markup (plist-get item property))
-                 (text (eglot--format-markup markup (and (eq property :detail) major-mode))))
+                 (text (my/ec-eglot-markup markup (and (eq property :detail) major-mode))))
         (if (eq property :detail) text
           (with-current-buffer (get-buffer-create " *eglot doc*")
             (erase-buffer) (insert text) (current-buffer))))))))
@@ -626,11 +572,10 @@ context, so a newer reentrant generation is never clobbered."
 (defun my/ec-build-capf (state context response)
   (let* ((origin (my/ec-response-context response))
          (server (my/ec-context-server context))
-         (eglot--capf-session (list (cons (my/ec-context-beg origin) (my/ec-context-end origin))
-                                   (my/ec-response-proxies response) (my/ec-response-resolved response)
-                                   (my/ec-context-point origin) (my/ec-context-field origin)))
-         (my/ec-rpc-scope (cons (current-buffer) server))
-         (capf (eglot-completion-at-point))
+         (capf (my/ec-eglot-capf server (my/ec-context-beg origin) (my/ec-context-end origin)
+                                 (my/ec-response-proxies response)
+                                 (my/ec-response-resolved response)
+                                 (my/ec-context-point origin) (my/ec-context-field origin)))
          (table (nth 2 capf))
          (props (nthcdr 3 capf)))
     ;; Eglot returns nil when the server lacks `:completionProvider'.
@@ -1020,116 +965,17 @@ Corfu queries `completion-boundaries' for `beg..point' separately."
         (my/ec-capability-error (my/ec-stand-down))
         (error (my/ec-log state 'error (car err)) (my/ec-reset state)))))))
 
-(defun my/ec-merge-item (item resolved)
-  (unless (and (proper-list-p resolved) (stringp (plist-get resolved :label)))
-    (error "Invalid completionItem/resolve result"))
-  (let ((merged (copy-sequence item)))
-    (cl-loop for (key value) on resolved by #'cddr do
-             (setq merged (plist-put merged key value)))
-    merged))
-
-(defun my/ec-range (range)
-  (let ((start (plist-get range :start)) (end (plist-get range :end)))
-    (unless (cl-every (lambda (pos) (and (natnump (plist-get pos :line))
-                                         (natnump (plist-get pos :character))))
-                      (list start end))
-      (error "Invalid completion edit position"))
-    (pcase-let ((`(,beg . ,fin) (eglot-range-region range)))
-      (unless (and (<= (point-min) beg fin (point-max))
-                   (cl-every (lambda (pair)
-                               (let ((actual (eglot--pos-to-lsp-position (cdr pair)))
-                                     (expected (car pair)))
-                                 (and (eql (plist-get actual :line) (plist-get expected :line))
-                                      (eql (plist-get actual :character) (plist-get expected :character)))))
-                             (list (cons start beg) (cons end fin))))
-        (error "Completion edit outside the accessible document"))
-      (list beg fin))))
-
-(defun my/ec-pos-<= (a b)
-  "Return non-nil when LSP position A is not after B."
-  (or (< (plist-get a :line) (plist-get b :line))
-      (and (= (plist-get a :line) (plist-get b :line))
-           (<= (plist-get a :character) (plist-get b :character)))))
-
-(defun my/ec-pos= (a b)
-  "Return non-nil when LSP positions A and B are numerically equal.
-JSON decodes `:line' and `:character' in the order the server sent
-them, so `equal' on the whole plist is not a position comparison."
-  (and (eql (plist-get a :line) (plist-get b :line))
-       (eql (plist-get a :character) (plist-get b :character))))
-
-(defun my/ec-primary-region (range point)
-  "Validate primary edit RANGE for a request at POINT and return (BEG . END).
-RANGE must be single-line and contain POINT, both in request-snapshot
-coordinates.  Protocol violations signal before any buffer change."
-  (let ((start (plist-get range :start)) (end (plist-get range :end)))
-    (unless (and (equal (plist-get start :line) (plist-get end :line))
-                 (my/ec-pos-<= start point) (my/ec-pos-<= point end))
-      (error "Completion edit does not cover the request point on one line"))
-    (my/ec-range range)))
-
-(defun my/ec-edit-region (edit point)
-  "Return the region of primary EDIT, validating every range it carries.
-For `InsertReplaceEdit', both `insert' and `replace' must be single-line
-and contain POINT, share their start, and insert must be a prefix of
-replace."
-  (let ((insert (plist-get edit :insert)) (replace (plist-get edit :replace)))
-    (if (or insert replace)
-        (let ((insert-region (my/ec-primary-region insert point))
-              (replace-region (my/ec-primary-region replace point)))
-          (unless (and (my/ec-pos= (plist-get insert :start) (plist-get replace :start))
-                       (my/ec-pos-<= (plist-get insert :end) (plist-get replace :end)))
-            (error "Completion insert range is not a prefix of the replace range"))
-          (ignore insert-region)
-          replace-region)
-      (my/ec-primary-region (plist-get edit :range) point))))
-
 (defun my/ec-edits (context response item proxy)
-  "Apply the main and additional edits using the response's coordinates."
-  (let* ((origin (my/ec-response-context response))
-         (beg (my/ec-context-beg context))
-         (edit (plist-get item :textEdit))
-         (snippet (and (eql (plist-get item :insertTextFormat) 2)
-                       (eglot--snippet-expansion-fn)))
-         (text (if edit (plist-get edit :newText)
-                 (if snippet (or (plist-get item :insertText) (plist-get item :label))
-                   (substring-no-properties proxy))))
-         (extra (plist-get item :additionalTextEdits))
-         (destination (make-marker)))
-    (unless (and (= (point) (+ beg (length proxy)))
-                 (equal (buffer-substring-no-properties beg (point)) (substring-no-properties proxy)))
-      (error "Completion field changed during insertion"))
-    (delete-region beg (point))
-    (insert (my/ec-context-field origin))
-    (goto-char (my/ec-context-point origin))
-    (let* ((point-pos (eglot--pos-to-lsp-position (point)))
-           (main (append (if edit (my/ec-edit-region edit point-pos)
-                           (list beg (my/ec-context-end origin)))
-                         (list text t)))
-           (edits (cons main (mapcar (lambda (entry)
-                                      (append (my/ec-range (plist-get entry :range))
-                                              (list (plist-get entry :newText) nil))) extra)))
-           (ordered (sort edits (lambda (a b) (> (car a) (car b)))))
-           (previous nil))
-      (dolist (entry ordered)
-        (pcase-let ((`(,start ,end ,newtext ,_) entry))
-          (unless (and (stringp newtext)
-                       (or (not previous) (and (< start previous) (<= end previous)))
-                       (not (text-property-not-all start end 'read-only nil)))
-            (error "Invalid, overlapping or read-only completion edits"))
-          (setq previous start)))
-      (unwind-protect
-          (progn
-            (dolist (entry ordered)
-              (pcase-let ((`(,start ,end ,newtext ,main-p) entry))
-                (goto-char start)
-                (delete-region start end)
-                (funcall (or (and main-p snippet) #'insert) newtext)
-                (when main-p
-                  (setq my/ec-inserted newtext)
-                  (set-marker destination (point)))))
-            (goto-char destination))
-        (set-marker destination nil)))))
+  "Apply ITEM's edits in RESPONSE's coordinates for the live CONTEXT.
+The transaction module receives the snapshot as plain values, so it never
+reads the coordinator's structs."
+  (let ((origin (my/ec-response-context response)))
+    (setq my/ec-inserted
+          (my/ec-apply-edits (my/ec-context-beg context)
+                             (my/ec-context-field origin)
+                             (my/ec-context-point origin)
+                             (my/ec-context-end origin)
+                             item proxy))))
 
 (defun my/ec-exit (state context response original proxy status)
   (when (memq status '(finished exact))
@@ -1141,7 +987,7 @@ replace."
       (let ((item (or (my/ec-item proxy) (my/ec-item candidate))))
         (unless (eq item (my/ec-item candidate)) (error "Completion selection changed"))
         (if (or (plist-get resolved :textEdit) (plist-get resolved :additionalTextEdits))
-            (progn (eglot--capf-session-flush) (my/ec-edits context response resolved proxy))
+            (progn (my/ec-eglot-flush-session) (my/ec-edits context response resolved proxy))
           (funcall original candidate status))))))
 
 (defun my/ec-suppress-flush (original &rest args)
@@ -1190,8 +1036,7 @@ replace."
                               (if (and (plist-get item :data)
                                        (eglot-server-capable :completionProvider :resolveProvider))
                                   (my/ec-merge-item
-                                   item (eglot--request server :completionItem/resolve item
-                                                        :immediate t :timeout 2))
+                                   item (my/ec-eglot-resolve server item))
                                 item)))
                          (my/ec-confirmation (list state view candidate resolved))
                          (my/ec-quitting t))
@@ -1395,11 +1240,13 @@ stock popups delegate unchanged."
   (my/eglot-corfu-mode -1))
 
 (defun my/ec-abi-p ()
-  (and (boundp 'eglot--capf-session) (boundp 'corfu--index)
-       (cl-every #'fboundp '(eglot--request eglot--TextDocumentPositionParams
-                            eglot--signal-textDocument/didChange jsonrpc--remove
-                            corfu--popup-support-p corfu--capf-wrapper corfu--setup
-                            corfu--exhibit corfu--compute corfu--prepare corfu--post-command corfu--insert))))
+  "Non-nil when both halves of the bridge can find their interfaces.
+The Eglot/jsonrpc half is probed in the adapter; the Corfu half is
+probed here, where the Corfu calls live."
+  (and (my/ec-eglot-abi-p) (boundp 'corfu--index)
+       (cl-every #'fboundp '(corfu--popup-support-p corfu--capf-wrapper corfu--setup
+                            corfu--exhibit corfu--compute corfu--prepare
+                            corfu--post-command corfu--insert))))
 
 (defun my/ec-suspend-auto ()
   (let ((installed (memq 'corfu-auto--post-command post-command-hook)))
@@ -1421,37 +1268,30 @@ stock popups delegate unchanged."
     (setq my/ec-state state my/ec-suspended-auto nil)
     (setq-local completion-at-point-functions
                 (my/ec-slot #'eglot-completion-at-point #'my/ec-capf completion-at-point-functions))
-    (add-hook 'pre-command-hook #'my/ec-pre -90 t)
-    (add-hook 'post-command-hook #'my/ec-post 95 t)
-    (add-hook 'before-change-functions #'my/ec-before-change -90 t)
-    (add-hook 'after-change-functions #'my/ec-after-change -90 t)
-    (add-hook 'kill-buffer-hook #'my/ec-uninstall nil t)
-    (add-hook 'change-major-mode-hook #'my/ec-uninstall nil t)
-    (add-hook 'before-revert-hook #'my/ec-reset-buffer nil t)
-    (add-hook 'after-set-visited-file-name-hook #'my/ec-reset-buffer nil t)))
-
-(defun my/ec-uninstall ()
-  (when-let* ((state my/ec-state))
-    (my/ec-reset state)
-    (setq my/ec-state nil)
-    (dolist (entry '((pre-command-hook . my/ec-pre) (post-command-hook . my/ec-post)
-                     (before-change-functions . my/ec-before-change) (after-change-functions . my/ec-after-change)
-                     (kill-buffer-hook . my/ec-uninstall) (change-major-mode-hook . my/ec-uninstall)
-                     (before-revert-hook . my/ec-reset-buffer)
-                     (after-set-visited-file-name-hook . my/ec-reset-buffer)))
-      (remove-hook (car entry) (cdr entry) t))
-    (setq-local completion-at-point-functions
-                (if (eglot-managed-p) (my/ec-native-capfs)
-                  (remq #'my/ec-capf completion-at-point-functions)))
-    (when (and corfu-mode (my/ec-state-auto-hook state))
-      (setq my/ec-suspended-auto t)
-      (unless (eglot-managed-p) (my/ec-release-auto)))))
+    (my/ec-install-hooks)))
 
 (defun my/ec-release-auto ()
   "Restore stock auto completion after the buffer stops using the bridge."
   (when my/ec-suspended-auto
     (when corfu-mode (add-hook 'post-command-hook #'corfu-auto--post-command 10 t))
     (setq my/ec-suspended-auto nil)))
+
+(defun my/ec-uninstall ()
+  "Drop the bridge from this buffer and give Eglot completion back.
+`my/ec-release-auto' is left to the caller: removing the bridge while the
+buffer stays Eglot-managed keeps stock auto suspended until Eglot stops.
+Both removal paths share `my/ec-remove-hooks' but keep their own CAPF and
+auto-restore semantics."
+  (when-let* ((state my/ec-state))
+    (my/ec-reset state)
+    (setq my/ec-state nil)
+    (my/ec-remove-hooks)
+    (setq-local completion-at-point-functions
+                (if (eglot-managed-p) (my/ec-native-capfs)
+                  (remq #'my/ec-capf completion-at-point-functions)))
+    (when (and corfu-mode (my/ec-state-auto-hook state))
+      (setq my/ec-suspended-auto t)
+      (unless (eglot-managed-p) (my/ec-release-auto)))))
 
 (defun my/ec-stand-down ()
   "Keep stock completion for a server that offers no `:completionProvider'.
@@ -1464,13 +1304,7 @@ retain `eglot-completion-at-point' and its stock Corfu auto hook."
     ;; `my/ec-release-auto' can put it back.
     (when (my/ec-state-auto-hook state)
       (setq my/ec-suspended-auto t))
-    (dolist (entry '((pre-command-hook . my/ec-pre) (post-command-hook . my/ec-post)
-                     (before-change-functions . my/ec-before-change)
-                     (after-change-functions . my/ec-after-change)
-                     (kill-buffer-hook . my/ec-uninstall) (change-major-mode-hook . my/ec-uninstall)
-                     (before-revert-hook . my/ec-reset-buffer)
-                     (after-set-visited-file-name-hook . my/ec-reset-buffer)))
-      (remove-hook (car entry) (cdr entry) t)))
+    (my/ec-remove-hooks))
   (setq-local completion-at-point-functions (my/ec-native-capfs))
   (my/ec-release-auto))
 
@@ -1494,10 +1328,9 @@ retain `eglot-completion-at-point' and its stock Corfu auto hook."
     (my/ec-install))))
 
 ;; These entry points delegate immediately outside the scoped CAPF or the
-;; active bridge.  Keeping them together also makes the private ABI auditable.
-(advice-add 'eglot--request :around #'my/ec-guard-rpc)
-(advice-add 'jsonrpc-request :around #'my/ec-guard-rpc)
-(advice-add 'eglot--signal-textDocument/didChange :around #'my/ec-suppress-flush)
+;; active bridge.  The Eglot/jsonrpc half is installed by the adapter, so its
+;; guard symbols stay stable across reloads and never stack.
+(my/ec-eglot-advise #'my/ec-suppress-flush)
 (advice-add 'completion-at-point :around #'my/ec-manual)
 (advice-add 'completion-in-region-mode :around #'my/ec-region-mode)
 (advice-add 'corfu--compute :around #'my/ec-compute)

@@ -1,6 +1,6 @@
 # 快捷键参考
 
-本页与 `lisp/init-editor.el`、`lisp/init-ui.el`、`lisp/init-completion.el`、`lisp/init-eglot-corfu.el`、`lisp/init-tools.el` 和 `lisp/init-dev.el` 中的实际绑定保持一致。
+本页对应 `lisp/init-editor.el`、`lisp/init-ui.el`、`lisp/init-minibuffer.el`、`lisp/init-buffer-completion.el`、`lisp/init-eglot-corfu.el`、`lisp/init-tools.el` 和 `lisp/init-dev.el` 中的实际绑定。
 
 `Cmd` 在 macOS GUI 中映射为 Emacs 的 `s-`，`Option` 映射为 `M-`，`Ctrl` 仍是 `C-`。大写字母表示同时按下 Shift。`Cmd+K` 是独立前缀，按下后再接一个 `Cmd` 组合键。插件绑定要求相关包已安装，模式专用键只在对应模式生效；缺包时 `init-editor.el` 的绑定退回内置命令（`isearch`、`imenu`、`project-find-regexp`、`indent-region` 等）。Which-Key 会为 `s-k`、`C-c c`、`C-c g`、`C-c t`、`C-c o` 和 `C-x p` 显示分组名。
 

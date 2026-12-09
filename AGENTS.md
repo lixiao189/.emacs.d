@@ -11,8 +11,12 @@
 | `lisp/init-core.el` | 包安装与 quickstart、稳态 GC、macOS 修饰键和编辑基础服务 |
 | `lisp/init-ui.el` | 字体、主题、模式栏、标签栏、Dashboard 和代码装饰 |
 | `lisp/init-editor.el` | VS Code 风格 Cmd 键位、`Cmd+K` 前缀、Cmd+鼠标左键跳转定义、Which-Key、Repeat、EditorConfig 和 Avy |
-| `lisp/init-completion.el` | minibuffer 搜索与补全、Corfu、Cape 和 Yasnippet |
-| `lisp/init-eglot-corfu.el` | 延迟加载的 Eglot 异步补全、Corfu 快照、文档与确认编辑 |
+| `lisp/init-completion.el` | 按顺序装配 minibuffer 与缓冲区补全 |
+| `lisp/init-minibuffer.el` | minibuffer 搜索、匹配与候选操作 |
+| `lisp/init-buffer-completion.el` | Corfu、Cape、Yasnippet 与 Eglot 桥接的缓冲区生命周期 |
+| `lisp/init-eglot-corfu.el` | 延迟加载的桥接入口，拥有会话状态、调度、CAPF 与 Corfu 交互 |
+| `lisp/init-eglot-corfu-eglot.el` | Eglot 与 jsonrpc 私有接口适配和检查 |
+| `lisp/init-eglot-corfu-txn.el` | 显式确认编辑的验证与应用，依赖 Eglot 适配层 |
 | `lisp/init-tools.el` | Vterm、Treemacs、Diff-hl、Magit 和 Project |
 | `lisp/init-treesit.el` | 语法版本、可用性检测、安装与状态命令、主模式回退 |
 | `lisp/init-dev.el` | Eglot、Flymake、Eldoc、多语言格式化与编译入口 |
@@ -37,8 +41,9 @@
 - 保留 `my/restore-file-name-handlers` 在 `after-init-hook` 深度 `-99` 的恢复顺序。合并启动期间新增的处理器，并在 `recentf` 和命令行文件处理之前恢复 `.gz` 和 TRAMP 支持。
 - 常规启动须离线可用。第三方包用 `locate-library` 或显式 bootstrap 条件防护，缺包时保留内置 `modus-vivendi-tinted` 与基本编辑能力。安装由 `M-x my/bootstrap-packages` 显式触发并刷新 quickstart，或在安装会话设置 `EMACS_BOOTSTRAP=1`，完成后运行 `M-x my/update-package-quickstart`。普通启动取消该环境变量。
 - 保持 `use-package-always-defer t`。新增包通过命令、绑定或实际使用场景的 hook 加载，避免把功能带入冷启动。保留必要的启动组件及其加载顺序。
-- 补全链路保持延迟加载。Corfu 挂 prog/shell/eshell/conf 模式。Cape 在 Corfu 激活后可用，Yasnippet 按需加载。`my/eglot-setup-capf` 协调 `eglot-managed-mode-hook` 和 `corfu-mode-hook`，用 `remq` 保留其他 CAPF 及原顺序，重复运行和退出均须幂等。补全缓冲区局部设置 `completion-ignore-case` 为 `t`，Eglot 保留 `:documentOnTypeFormattingProvider` 屏蔽。
+- `init-completion` 先加载 `init-minibuffer`，再加载 `init-buffer-completion`。两个子模块独立注册配置，互不 `require`。补全链路保持延迟加载。Corfu 挂 prog/shell/eshell/conf 模式。Cape 在 Corfu 激活后可用，Yasnippet 按需加载。`my/eglot-setup-capf` 协调 `eglot-managed-mode-hook` 和 `corfu-mode-hook`，用 `remq` 保留其他 CAPF 及原顺序，重复运行和退出均须幂等。补全缓冲区局部设置 `completion-ignore-case` 为 `t`，Eglot 保留 `:documentOnTypeFormattingProvider` 屏蔽。
 - Eglot 受管且 Corfu 支持弹窗时，普通按键只记录状态，命令返回后发送 `didChange` 与异步 completion。快照和弹窗均未出现时，普通符号输入重置 10 ms 的首轮自动补全计时器。服务器触发串、手动请求和已有弹窗或快照的处理沿用零延迟调度。已开弹窗的 CAPF 始终读取快照，不完整表同时异步刷新。以 generation、point、tick、window 和 server 等条件拒绝过期响应。自动补全及文档更新禁止同步 completion/resolve，显式确认可以执行必要的 resolve。升级 Eglot、jsonrpc 或 Corfu 后重跑私有接口与 mock 门禁。
+- 桥接入口持有会话状态和 hook 生命周期。Eglot 适配与补全编辑模块可以独立加载，加载时不安装 advice 或 hook。显式编辑的缓冲区写入由桥接入口的原子修改组保护。
 - 保留普通 Corfu 的 `corfu-auto-trigger ""`、0.25 秒和 2 字符阈值。`corfu-popupinfo-delay` 为 `'(nil . 0.5)`，`corfu-popupinfo-hide` 为 `t`。`cape-dabbrev-buffer-function` 为 `#'current-buffer`，用 `my/cape-dabbrev` 在 `input-pending-p` 时跳过扫描。大缓冲区的扫描窗口使用带标签的 `with-restriction`，确保 Emacs 内部的 `widen` 无法解除边界。
 - 图标统一使用 `nerd-icons`，禁止引入 `all-the-icons`。GUI 的 `diff-hl` 使用左 fringe，`flymake` 使用右 fringe。TTY 的 `diff-hl` 使用 margin。Diff-hl 在本地用异步差异进程刷新，上一组结果读完后再启动排队的刷新，防止复用同一输出缓冲区时标记错位。
 - 图标码位必须由只含图标的 `Symbols Nerd Font Mono` 渲染，不能用编程字体。`my/setup-fonts` 通过前置 `my/nerd-icon-char-ranges`（仅含 `nerd-icons` 使用的私用区 PUA 码位，不拦截普通 Unicode 符号）的 fontset 映射实现，并同步 `nerd-icons-font-family`。GUI 正文和 `han` 首选 `Maple Mono NF CN`，缺失时正文依次回退到 `SF Mono`、`Menlo`，`han` 回退到 `PingFang SC`。在每个图形 frame（含 daemon 新建 frame）上重新应用字体设置。

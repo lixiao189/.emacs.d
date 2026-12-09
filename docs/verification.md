@@ -55,8 +55,10 @@ env -u EMACS_BOOTSTRAP emacs -nw --init-directory "$PWD" --eval \
   '(add-hook (quote emacs-startup-hook)
              (lambda ()
                (message "Deferred features loaded: %S"
-                        (seq-filter (function featurep)
-                                    (quote (init-eglot-corfu eglot corfu cape yasnippet magit vterm treemacs dashboard consult apheleia)))))
+                        (seq-filter (lambda (feature)
+                                      (or (memq feature (quote (init-eglot-corfu eglot corfu cape yasnippet magit vterm treemacs dashboard consult apheleia)))
+                                          (string-prefix-p "init-eglot-corfu-" (symbol-name feature))))
+                                    features)))
              95)'
 ```
 
