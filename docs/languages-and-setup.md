@@ -24,6 +24,8 @@ brew install emacs-plus@31 ripgrep fd git cmake libtool
 
 如需启用 `use-package` 的安装路径，可用 `EMACS_BOOTSTRAP=1 emacs` 启动安装会话，按需触发对应功能，再刷新 quickstart。普通启动时取消该环境变量。
 
+直接启动图形版 Emacs 时，首个窗口的宽和高各约占屏幕可用区域的 85%。可在 `early-init.el` 中调整 `initial-frame-alist` 的 `width` 和 `height`，重启后生效。
+
 ## 多语言支持
 
 | 语言 | 语法模式与回退 | LSP Mode 服务器 | Apheleia 格式化 | 项目与编译入口 |

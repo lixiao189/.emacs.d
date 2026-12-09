@@ -33,6 +33,14 @@
                      (foreground-color . "#c0caf5")))
   (setf (alist-get (car parameter) default-frame-alist) (cdr parameter)))
 
+;; Set the first GUI frame's size after Emacs processes -geometry.
+(when initial-window-system
+  (add-hook 'before-init-hook
+            (lambda ()
+              (dolist (size '((width . 0.85) (height . 0.85)))
+                (unless (assq (car size) initial-frame-alist)
+                  (push size initial-frame-alist))))))
+
 ;; `display-graphic-p' still sees the bootstrap terminal at this point.
 (unless initial-window-system
   (menu-bar-mode -1))
