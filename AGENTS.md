@@ -20,20 +20,6 @@
 | `lisp/init-lsp.el` | LSP Mode 的按需启动、服务器选择和键位 |
 | `docs/` | 使用者参考：快捷键、环境与语言支持、验证流程 |
 
-## Herdr 协作
-
-- 先读 `~/.config/herdr-app/AGENTS.md`，有 `AGENTS.local.md` 时一并读取。用 `hc --skill` 核对 Core 的调度命令，用 `hc ls --table` 查看现有终端。`herdr-app` 管窗口，`hc` 管 Pi 会话。
-- 主控负责拆分任务、划定文件归属、审阅差异和运行最终门禁。按独立故障链路分工，例如诊断与 Flymake、LSP Mode/Corfu 补全、其他输入钩子。各 Pi 在明确的文件范围内工作；同一文件可能被多个任务修改时，先并行只读排查，再由主控指定一个写入者或依次实施。默认由主控处理跨模块修改和用户文档。
-- 实现每个新需求、排查每个新问题都用 `hc run` 启动新的交互式 Pi，会话名应体现任务。既有 Pi 会话只用于它正在处理的同一任务的追问、修订或复测。启动时省略 `--continue`、`--resume`、`--session` 和 `--fork`，也不使用 `pi -p`。
-- 把目标、可写文件、要保留的行为、验证命令和汇报目标放进首条任务。以下命令从 Herdr 的主控终端在仓库根目录运行。
-
-  ```sh
-  hc run --bg --json --name emacs-diagnostics --cwd "$PWD" -- pi \
-    "核对 LSP Mode/Flymake 的诊断链路。仅可编辑 lisp/init-dev.el。请附复现、变更和验证结果；不要提交或启动子代理。完成或卡住时用 hc send $HC_TERMINAL_ID 汇报。"
-  ```
-
-- 记录返回的终端地址。启动失败时先用 `hc get <地址>` 和 `hc read <地址> --lines 40` 核对状态与任务是否送达。协作者工作期间继续独立工作；需要汇报时用 `hc wait --children all`，或用 `hc wait <地址>` 等待指定会话。同任务追加要求用 `hc send <地址> "…"`。主控核对实际差异和测试输出，只清理本轮由自己创建且已验收的终端。
-
 ## 架构不变量
 
 - 保留 `my/restore-file-name-handlers` 在 `after-init-hook` 深度 `-99` 的恢复顺序。合并启动期间新增的处理器，并在 `recentf` 和命令行文件处理之前恢复 `.gz` 和 TRAMP 支持。
