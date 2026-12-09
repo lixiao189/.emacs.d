@@ -1,6 +1,6 @@
 # 快捷键参考
 
-本页与 `lisp/init-editor.el`、`lisp/init-ui.el`、`lisp/init-completion.el`、`lisp/init-tools.el` 和 `lisp/init-dev.el` 中的实际绑定保持一致。
+本页与 `lisp/init-editor.el`、`lisp/init-ui.el`、`lisp/init-completion.el`、`lisp/init-eglot-corfu.el`、`lisp/init-tools.el` 和 `lisp/init-dev.el` 中的实际绑定保持一致。
 
 `Cmd` 在 macOS GUI 中映射为 Emacs 的 `s-`，`Option` 映射为 `M-`，`Ctrl` 仍是 `C-`。大写字母表示同时按下 Shift。`Cmd+K` 是独立前缀，按下后再接一个 `Cmd` 组合键。插件绑定要求相关包已安装，模式专用键只在对应模式生效；缺包时 `init-editor.el` 的绑定退回内置命令（`isearch`、`imenu`、`project-find-regexp`、`indent-region` 等）。Which-Key 会为 `s-k`、`C-c c`、`C-c g`、`C-c t`、`C-c o` 和 `C-x p` 显示分组名。
 
@@ -60,19 +60,19 @@
 
 ## 代码补全
 
-`corfu-mode` 在 `prog-mode`、`shell-mode`、`eshell-mode` 和 `conf-mode` 缓冲区中启用；输入时自动弹窗（`corfu-auto-delay` 0.1 秒、`corfu-auto-prefix` 1；输入 `.` `:` `>` `/` 时立即弹窗，不受前缀长度限制）。首个候选默认选中，但不会预览插入：继续输入只缩小候选范围，只有 `TAB` 或 `RET` 才插入。LSP 候选经 Cape 包装为非独占，clangd 没有候选时回退到文件名、缓冲区单词与关键字；匹配不区分大小写（缓冲区局部 `completion-ignore-case`）。
+在 Eglot 管理且支持 Corfu 弹窗的缓冲区，首个符号字符或语言服务器声明的触发串（例如 `.`、`::`、`->`）会在按键后立即发起异步请求，响应回来后弹出。弹窗打开时仍可输入：完整列表在同一字段内用现有候选本地收窄；不完整列表则先向服务器发送异步刷新，随后在同一 worker 内用现有候选本地过滤并立即展示。其余 Corfu 缓冲区沿用 0.25 秒延迟和两个字符的阈值。
 
 | 键 | 操作 |
 | --- | --- |
-| `Option+Esc` | 在 `corfu-mode` 生效的缓冲区手动触发补全（`completion-at-point`） |
-| `Option+Tab`、`Ctrl+Option+I` | 手动触发补全（`M-TAB` / `C-M-i` → `completion-at-point`）。弹窗打开时 `Option+Tab` 改为 `corfu-complete`：插入当前候选，没有选中候选时展开公共前缀 |
-| `TAB`、`RET` | 弹窗打开时插入当前候选（`corfu-insert`）；无候选时 `RET` 关闭弹窗 |
-| `↓`、`↑`、`C-n`、`C-p` | 切换候选（`corfu-next` / `corfu-previous`），选区循环到首尾 |
-| `Option+D` | 切换候选文档浮窗（`corfu-popupinfo-toggle`） |
-| `Option+N`、`Option+P` | 上滚、下滚候选文档浮窗（`corfu-popupinfo-scroll-up` / `corfu-popupinfo-scroll-down`） |
-| `Escape`、`C-g` | 关闭补全弹窗（`corfu-quit`） |
+| `Option+Esc` | 启用 Corfu 时手动请求或刷新补全（`completion-at-point`） |
+| `Option+Tab`、`Ctrl+Option+I` | Eglot 异步菜单关闭时请求补全，打开时接受选中项或扩展公共前缀。常规 Corfu 弹窗中的 `Option+Tab` 执行 `corfu-complete` |
+| `TAB`、`RET` | 弹窗打开时接受候选。异步菜单失效（handoff 返回 nil）且该键为单个、可解析为命令的事件时，回放该键的原命令；此时 `completion-at-point` 不再触发补全 |
+| `↓`、`↑`、`C-n`、`C-p` | 循环切换候选 |
+| `Option+D` | 打开或关闭候选文档。Eglot 文档在打开后按需异步获取，切换候选后延迟 0.5 秒更新 |
+| `Option+N`、`Option+P` | 上滚、下滚候选文档浮窗 |
+| `Escape`、`C-g` | 关闭补全弹窗并取消该会话的异步请求 |
 
-弹窗之外 `TAB` 仍是 `indent-for-tab-command`：先缩进当前行，已经缩进到位时再触发补全（`tab-always-indent` 为 `complete`）；在 yasnippet 片段占位符内 `TAB` 跳到下一个字段。LSP 片段（snippet）由 yasnippet 展开，占位符沿用同一套 `TAB` 行为。
+在 `TAB` 绑定到 `indent-for-tab-command` 的模式中，弹窗之外先缩进当前行，已经缩进到位时再触发补全（`tab-always-indent` 为 `complete`）。在 yasnippet 片段占位符内，`TAB` 跳到下一个字段。LSP 片段（snippet）由 yasnippet 展开，占位符沿用同一套 `TAB` 行为。
 
 ## 鼠标
 

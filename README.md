@@ -12,6 +12,7 @@
 | `lisp/init-ui.el` | 字体（`SF Mono` / `Menlo` 正文、`PingFang SC` 中文、图标字体映射与缺失补装）、主题、模式栏、标签栏和 Dashboard |
 | `lisp/init-editor.el` | VS Code 风格 Cmd 键位、`Cmd+K` 前缀、鼠标跳转定义、Which-Key 和 Repeat |
 | `lisp/init-completion.el` | Vertico、Consult、Embark、Corfu 和 Yasnippet |
+| `lisp/init-eglot-corfu.el` | Eglot 与 Corfu 同时启用时加载的异步补全子模块 |
 | `lisp/init-tools.el` | Vterm、Treemacs、Diff-hl、Magit 和 Project |
 | `lisp/init-treesit.el` | Tree-sitter 语法安装、状态、主模式选择和回退 |
 | `lisp/init-dev.el` | Eglot、诊断、格式化和语言专用命令 |

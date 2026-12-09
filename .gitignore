@@ -47,6 +47,8 @@
 # Compiled files, editor backups, and platform metadata
 *.elc
 *.eln
+*.pyc
+__pycache__/
 *.dylib
 *.so
 *.dll

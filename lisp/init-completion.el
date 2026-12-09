@@ -9,58 +9,52 @@
 
 (declare-function project-root "project" (project))
 (declare-function yas-reload-all "yasnippet" (&optional no-jit interactive))
-(declare-function cape-capf-buster "cape" (capf &rest args))
-(declare-function cape-capf-nonexclusive "cape" (capf &rest args))
-(declare-function eglot-completion-at-point "eglot" (&rest args))
+(declare-function cape-dabbrev "cape" (&optional interactive))
 (declare-function eglot-managed-p "eglot" ())
+(declare-function eglot-completion-at-point "eglot" ())
+(declare-function corfu--in-region "corfu" (&rest args))
+(declare-function my/ec-release-auto "init-eglot-corfu" ())
+(declare-function my/eglot-corfu-mode "init-eglot-corfu" (&optional arg))
 (defvar yas-verbosity)
+(defvar corfu-mode)
+(defvar my/eglot-corfu-mode)
+(defvar-local my--eglot-capf nil "Legacy wrapped CAPF to remove on reload.")
 
 (defun my/completion-setup-ignore-case ()
   "Make in-buffer completion case-insensitive, as in VS Code."
   (setq-local completion-ignore-case t))
 
-(defvar-local my--eglot-capf nil
-  "The Cape-wrapped Eglot CAPF installed in this buffer, if any.")
+(defun my/cape-dabbrev ()
+  "Complete words from this buffer when user input is not pending."
+  (unless (input-pending-p)
+    (cape-dabbrev)))
 
 (defun my/eglot-setup-capf ()
-  "Make Eglot's completion fuzzy and non-exclusive through Cape.
-Idempotent across repeated `eglot-managed-mode-hook' runs (for
-example after `eglot-reconnect'): the wrapper is replaced in place
-when present, prepended otherwise.  When Eglot stops managing the
-buffer, the wrapper recorded in `my--eglot-capf' is removed again."
-  (cond
-   ((not (eglot-managed-p))
-    (when (and my--eglot-capf
-               (memq my--eglot-capf completion-at-point-functions))
-      (setq-local completion-at-point-functions
-                  (remq my--eglot-capf completion-at-point-functions)))
-    (setq-local my--eglot-capf nil))
-   ((and (locate-library "cape")
-         (require 'cape nil t))
-    ;; Drop a previous wrapper first so repeated hook runs stay idempotent.
-    ;; `remq' copies instead of destructively modifying the list, which may
-    ;; share structure with the global/default `completion-at-point-functions'.
-    (when (and my--eglot-capf
-               (memq my--eglot-capf completion-at-point-functions))
-      (setq-local completion-at-point-functions
-                  (remq my--eglot-capf completion-at-point-functions)))
-    (let ((wrapped (cape-capf-nonexclusive
-                    (cape-capf-buster #'eglot-completion-at-point))))
-      (setq-local completion-at-point-functions
-                  (if (memq #'eglot-completion-at-point
-                            completion-at-point-functions)
-                      (mapcar (lambda (fn)
-                                (if (eq fn #'eglot-completion-at-point)
-                                    wrapped
-                                  fn))
-                              completion-at-point-functions)
-                    (cons wrapped completion-at-point-functions)))
-      (setq-local my--eglot-capf wrapped)))))
+  "Coordinate the buffer-local Eglot and Corfu completion lifecycle."
+  (when my--eglot-capf
+    (setq-local completion-at-point-functions
+                (let ((chain completion-at-point-functions))
+                  (if (and (featurep 'eglot) (eglot-managed-p))
+                      (mapcar (lambda (fn) (if (eq fn my--eglot-capf)
+                                              #'eglot-completion-at-point fn)) chain)
+                    (remq my--eglot-capf chain)))
+                my--eglot-capf nil))
+  (when (and (featurep 'eglot) (eglot-managed-p))
+    (my/completion-setup-ignore-case))
+  (if (and (featurep 'eglot) (eglot-managed-p)
+           (featurep 'corfu) corfu-mode
+           (eq completion-in-region-function #'corfu--in-region)
+           (locate-library "init-eglot-corfu")
+           (require 'init-eglot-corfu nil t))
+      (my/eglot-corfu-mode 1)
+    (when (bound-and-true-p my/eglot-corfu-mode)
+      (my/eglot-corfu-mode -1))
+    (when (and (featurep 'init-eglot-corfu)
+               (not (and (featurep 'eglot) (eglot-managed-p))))
+      (my/ec-release-auto))))
 
-(with-eval-after-load 'eglot
-  (add-hook 'eglot-managed-mode-hook #'my/completion-setup-ignore-case)
-  (when (locate-library "cape")
-    (add-hook 'eglot-managed-mode-hook #'my/eglot-setup-capf)))
+(add-hook 'eglot-managed-mode-hook #'my/eglot-setup-capf)
+(add-hook 'corfu-mode-hook #'my/eglot-setup-capf)
 
 (use-package vertico
   :if (or (locate-library "vertico") use-package-always-ensure)
@@ -159,9 +153,10 @@ buffer, the wrapper recorded in `my--eglot-capf' is removed again."
          (corfu-mode . my/completion-setup-ignore-case))
   :custom
   (corfu-auto t)
-  (corfu-auto-delay 0.1)
-  (corfu-auto-prefix 1)
-  (corfu-auto-trigger ".:>/")
+  (corfu-auto-delay 0.25)
+  (corfu-auto-prefix 2)
+  ;; Ordinary Corfu buffers trigger only from the delayed auto path.
+  (corfu-auto-trigger "")
   (corfu-preselect 'first)
   (corfu-preview-current nil)
   (corfu-on-exact-match nil)
@@ -195,7 +190,8 @@ buffer, the wrapper recorded in `my--eglot-capf' is removed again."
   :after corfu
   :demand t
   :custom
-  (corfu-popupinfo-delay '(0.25 . 0.1))
+  (corfu-popupinfo-delay '(nil . 0.5))
+  (corfu-popupinfo-hide t)
   (corfu-popupinfo-max-height 15)
   (corfu-popupinfo-max-width 70)
   :config
@@ -219,9 +215,11 @@ buffer, the wrapper recorded in `my--eglot-capf' is removed again."
   :if (or (locate-library "cape") use-package-always-ensure)
   :after corfu
   :demand t
+  :custom
+  (cape-dabbrev-buffer-function #'current-buffer)
   :config
   (add-hook 'completion-at-point-functions #'cape-file 90)
-  (add-hook 'completion-at-point-functions #'cape-dabbrev 90)
+  (add-hook 'completion-at-point-functions #'my/cape-dabbrev 90)
   (add-hook 'completion-at-point-functions #'cape-keyword 90))
 
 (use-package yasnippet

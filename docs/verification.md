@@ -4,7 +4,8 @@
 
 ```sh
 emacs -Q --batch --eval '(dolist (file (append (list "early-init.el" "init.el")
-                                                (directory-files "lisp" t "[.]el$")))
+                                                (directory-files "lisp" t "[.]el$")
+                                                (directory-files "tests" t "[.]el$")))
   (with-temp-buffer (insert-file-contents file) (emacs-lisp-mode) (check-parens)))'
 
 (
@@ -22,7 +23,7 @@ emacs -Q --batch --eval '(dolist (file (append (list "early-init.el" "init.el")
 )
 ```
 
-括号检查必须无输出，quickstart 刷新和字节编译必须无错误。日常包更新后在实际配置中运行 `M-x my/update-package-quickstart`，然后重启。
+括号检查须无输出，quickstart 刷新与字节编译须无错误，仓库 Elisp 须无编译警告。如果 Magit 4.7.2 在生成的 quickstart 中报告 `magit-view-git-manual-method`，可在临时复制环境刷新命令的 `-f` 前加 `--eval '(require (quote magit-base))'` 预载入该变量定义。日常包更新后在实际配置中运行 `M-x my/update-package-quickstart`，然后重启。
 
 ## 空包离线验收
 
@@ -55,7 +56,7 @@ env -u EMACS_BOOTSTRAP emacs -nw --init-directory "$PWD" --eval \
              (lambda ()
                (message "Deferred features loaded: %S"
                         (seq-filter (function featurep)
-                                    (quote (eglot magit vterm treemacs dashboard consult corfu apheleia)))))
+                                    (quote (init-eglot-corfu eglot corfu cape yasnippet magit vterm treemacs dashboard consult apheleia)))))
              95)'
 ```
 
@@ -67,15 +68,50 @@ env -u EMACS_BOOTSTRAP emacs -nw --init-directory "$PWD" --eval \
 env -u EMACS_BOOTSTRAP emacs --batch --init-directory "$PWD" -l early-init.el -l init.el \
   --eval '(run-hooks (quote after-init-hook))' \
   --eval '(progn (require (quote corfu)) (require (quote corfu-auto)) (require (quote corfu-popupinfo))
-                 (require (quote eglot)) (require (quote yasnippet))
-                 (message "auto=%S delay=%S prefix=%S trigger=%S preselect=%S preview=%S count=%S popupinfo=%S/%S yas-verb=%S ignored=%S"
+                 (require (quote cape)) (require (quote eglot)) (require (quote yasnippet))
+                 (message "auto=%S delay=%S prefix=%S trigger=%S preselect=%S preview=%S count=%S popupinfo=%S/%S delay2=%S hide=%S dabbrev-buf=%S yas-verb=%S ignored=%S"
                           corfu-auto corfu-auto-delay corfu-auto-prefix corfu-auto-trigger
                           corfu-preselect corfu-preview-current corfu-count
                           corfu-popupinfo-max-width corfu-popupinfo-max-height
+                          corfu-popupinfo-delay corfu-popupinfo-hide cape-dabbrev-buffer-function
                           yas-verbosity eglot-ignored-server-capabilities))'
 ```
 
-期望输出 `auto=t delay=0.1 prefix=1 trigger=".:>/" preselect=first preview=nil count=12 popupinfo=70/15 yas-verb=0 ignored=(:documentOnTypeFormattingProvider)`；`yas-verb=3` 或 `ignored=nil` 属于 `:custom` 未生效。
+期望输出 `auto=t delay=0.25 prefix=2 trigger="" preselect=first preview=nil count=12 popupinfo=70/15 delay2=(nil . 0.5) hide=t dabbrev-buf=current-buffer yas-verb=0 ignored=(:documentOnTypeFormattingProvider)`；`yas-verb=3` 或 `ignored=nil` 属于 `:custom` 未生效。
+
+## 异步补全回归
+
+使用目标 Emacs、仓库的 ELPA 包和 Python 3。从仓库根目录运行：
+
+```sh
+emacs -Q --batch -l tests/eglot-corfu-test.el -f ert-run-tests-batch-and-exit
+```
+
+ERT 在临时目录中通过 stdio 连接模拟服务器。覆盖首字符及服务器触发串、`didChange` 顺序、完整和不完整列表、取消与回包顺序、CAPF 回退、文档与显式编辑，并拦截自动路径的同步 RPC。若 `clangd` 可用，同时检查 C++ 补全及括号中的回车缩进。
+
+```sh
+emacs -Q --batch -l tests/eglot-corfu-test.el -f my/ec-test-benchmark
+```
+
+batch 探针测量按键、发包及预计算交接成本：按键路径 p95 目标低于 1 ms，命令结束到小增量发包 p95 目标不超过 5 ms，预计算交接 p95 目标低于 2 ms。Emacs 进程内的回复延迟目标是**从 JSON-RPC 补全回复到达起，到 `ns-redisplay` 返回止**：100 候选 p95 `≤8 ms`，1000 候选 p95 `≤16 ms`，两档均 PASS（实测 `3.91 ms` / `11.05 ms`）。区分冷子 frame、暖子 frame、0/30/300 ms 服务器延迟及 10/30 ms 连续输入，并单列 10000 候选和 GC。
+
+`emacs -Q --batch ... -f my/ec-test-benchmark` 现在同时输出 `sync=full` 与 `sync=incremental` 两组线路数据，并注明每组 `didChange` 的 `syncKind`，因此两种同步模式不会混淆。
+
+延迟观测分两类，量纲不同，不可互相替代：
+
+- **回复到达 → NS 重绘返回（进程内，门禁目标）**：自 JSON-RPC 补全回复到达 Emacs 起，到 `ns-redisplay` 返回止。目标为 100/1000 候选的 `≤8 ms` / `≤16 ms`，实测 `3.91 ms` / `11.05 ms`，两档均 PASS。
+- **回复到达 → 像素可见（60 fps 合成器观测，非门禁）**：ScreenCaptureKit 以 60 fps 捕获应用窗口，自 JSON-RPC 补全回复到达起，到色标像素首次可见止。它包含 1–2 个 60 Hz VSync 合成帧（每帧 16.67 ms），因此天然比进程内返回晚约 16–33 ms。实测 `33.33 ms` / `41.08 ms`；该数值属于合成器观测，不是上述进程内重绘门禁的失败判据。
+
+下表只列一个明确标注的批次，避免混用不同批次的数据：2026-12-09、Apple M5、0 ms mock、每组 100 个暖态样本，另各一条独立冷态样本，单位为 ms。
+
+| 候选规模 | 预计算交接 p95 | 回复到达至 NS 重绘返回 p95 | 回复到达至像素可见 p95 | 冷态像素 |
+| --- | ---: | ---: | ---: | ---: |
+| 100 | 0.018 | 3.91 | 33.33 | 28.42 |
+| 1000 | 0.017 | 11.05 | 41.08 | 34.01 |
+
+同机 300 ms mock 场景另行测得 batch 按键路径 p95 为 0.242 ms，命令结束到发包 p95 为 0.089 ms；屏幕采样确认首字符可在服务器回复前可见。
+
+在图形会话用 `emacs --init-directory "$PWD"` 打开源码，输入首字母或语言服务器的触发串。在弹窗中继续输入和删除，检查选择、文档、导入及一次撤销。用 `emacs -nw --init-directory "$PWD"` 复查终端，无子 frame 支持时用 `M-TAB` 或 `C-M-i` 调用原生补全。需要固定响应时，在源码缓冲区用 `C-u M-x eglot` 指定 `python3 /绝对路径/tests/mock-completion-lsp.py --delay 0.3 --scenario incomplete --log /tmp/mock-completion.jsonl` 作为服务器。
 
 ## 场景复测
 
@@ -87,7 +123,7 @@ env -u EMACS_BOOTSTRAP emacs --batch --init-directory "$PWD" -l early-init.el -l
 - 在 C++ 缓冲区等待自动弹窗后用 `TAB` 与 `RET` 分别接受候选；用 `↓`/`↑`/`C-n`/`C-p` 切换；`M-d` 开关文档浮窗，`M-n`/`M-p` 滚动；`Escape` 关闭弹窗；`M-TAB`/`C-M-i`/`M-<escape>` 手动触发。
 - 确认 LSP 候选大小写不敏感：输入小写 `wid` 应列出 `Widget`；同一位置把 `completion-ignore-case` 临时设为 `nil` 后候选为空，说明缓冲区局部值为 `t` 且已生效。
 - 确认 LSP 片段由 yasnippet 展开：选择 `Widget(std::string)` 这类带参数的候选，占位符跳转用 `TAB`。
-- 确认非独占回退：在 clangd 无候选的位置（如注释后的普通单词前缀）仍能获得 `cape-dabbrev`/`cape-keyword` 候选，而不是空弹窗。
+- 确认非独占回退：在 clangd 无候选的位置（如注释后的普通单词前缀）仍能获得 `cape-dabbrev`/`cape-keyword` 候选，而不是空弹窗；`cape-dabbrev` 只扫描当前缓冲区，并在 `(input-pending-p)` 为真时跳过，不阻塞待处理按键。
 - 确认保存不自动格式化：未开 `apheleia-mode` 时保存 C/C++/Python/Go/Rust 文件，磁盘内容与缓冲区一致；`M-x apheleia-mode` 或 `C-c t f` 开启后，Go 缓冲区仍走缓冲区局部 `before-save-hook` 且只写盘一次。
 - 在 Rust workspace 成员中格式化，确认 `rustfmt` 使用离线 Cargo metadata 解析出的 edition。
 - 绑定变更后按 [`keybindings.md`](keybindings.md) 抽查 `Cmd` 键、`Cmd+K` 前缀与 Cmd+鼠标左键跳转。

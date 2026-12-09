@@ -39,9 +39,11 @@ Eglot 自动启动只挂在上述语言的源码模式。缓冲区须访问本�
 
 ### 补全（与 VS Code 对齐）
 
-代码补全在 `prog-mode`、`shell-mode`、`eshell-mode` 和 `conf-mode` 缓冲区自动弹窗，参数为 `corfu-auto-delay` 0.1 秒、`corfu-auto-prefix` 1，输入 `.` `:` `>` `/` 时立即弹窗。首个候选默认选中但不预览插入，`TAB` 或 `RET` 才插入；候选切换用 `↓`/`↑`/`C-n`/`C-p`，文档浮窗用 `M-d` 开关、`M-n`/`M-p` 滚动，`Escape` 退出。手动触发用 `M-TAB` 或 `C-M-i`（任何缓冲区）以及 `M-<escape>`（仅 `corfu-mode` 生效的缓冲区）。完整键位见 [`keybindings.md`](keybindings.md#代码补全)。
+**Eglot 托管区。** 支持 Corfu 弹窗时，输入第一个符号字符或服务器声明的触发串后立即安排异步补全，响应到达后展示候选。已打开的完整列表在同一字段内本地收窄。不完整列表在继续输入时先向服务器送出异步刷新，随后在同一 worker 内用现有候选本地过滤并立即展示。首个候选默认选中，显式确认后才写入文本。`M-d` 打开文档后才按需异步 resolve，确认候选时可同步补齐插入所需的编辑。一些终端没有子 frame 支持，此时沿用 Emacs 原生手动补全。
 
-- LSP 候选由 Cape 包装成非独占 capf：clangd 返回空候选时继续尝试文件名（`cape-file`）、缓冲区单词（`cape-dabbrev`）和语言关键字（`cape-keyword`），与 VS Code 的混合建议一致。
+**常规 Corfu。** `prog-mode`、`shell-mode`、`eshell-mode` 和 `conf-mode` 中启用 Corfu，未受 Eglot 桥接控制时沿用 0.25 秒延迟和两个字符的阈值。完整键位见 [快捷键参考](keybindings.md#代码补全)。
+
+- Eglot 没有匹配项时，自动回退可尝试本地文件（`cape-file`）、当前缓冲区的单词（`my/cape-dabbrev`）和语言关键字（`cape-keyword`）。有待处理的按键时跳过 dabbrev 扫描。手动触发也允许模式提供的其他 CAPF 和远程文件路径。
 - 补全缓冲区使用局部 `completion-ignore-case` 为 `t`，所以小写缩写能命中驼峰符号（`wid` → `Widget`）；Orderless 自定义样式 `my/orderless-eglot` 组合 literal、prefixes、initialism 与 flex 四种匹配，并以 `basic` 兜底。
 - LSP 的 snippet 由 yasnippet 展开；`yas-minor-mode` 已安装才会向服务器声明 `snippetSupport`，占位符跳转沿用 `TAB`。
 
@@ -53,16 +55,17 @@ Eglot 屏蔽了服务器的 `:documentOnTypeFormattingProvider`（`eglot-ignored
 
 ## 启动实测
 
-Apple M5、macOS、GNU Emacs 31.1，使用隔离配置目录和 `TERM=vt100` 的 `emacs -nw`。每次创建新进程，带包测试复用已生成的 quickstart 和原生编译缓存。以下数字以秒计。
+Apple M5、macOS 27.2.1、GNU Emacs 31.1。每次从隔离配置目录启动新进程，TTY 使用 `TERM=vt100`，带包会话复用已生成的 quickstart 和原生编译缓存。以下时间以秒计。
 
 | 配置 | `emacs-init-time` | `startup-elapsed` | `gcs-done` |
 | --- | ---: | ---: | ---: |
-| 带包，第 1 次 | 0.264 | 0.444 | 2 |
-| 带包，第 2 次 | 0.251 | 0.413 | 2 |
-| 带包，第 3 次 | 0.248 | 0.412 | 2 |
-| 空 `elpa/`，禁止网络 | 0.191 | 0.233 | 1 |
+| 带包 TTY，第 1 次 | 0.277 | 0.488 | 2 |
+| 带包 TTY，第 2 次 | 0.266 | 0.467 | 2 |
+| 带包 TTY，第 3 次 | 0.285 | 0.489 | 2 |
+| 带包 GUI | 0.529 | 0.834 | 2 |
+| 空 `elpa/` TTY，禁止网络 | 0.200 | 0.312 | 1 |
 
-带包的三次空白启动均未载入 Eglot、Magit、Vterm、Treemacs、Dashboard、Consult、Corfu 和 Apheleia，延迟加载核查输出 `Deferred features loaded: nil`。Orderless 属于 `completion-styles`，由 `vertico-mode` 在 `after-init-hook` 载入，与本次数字无关，也不在上述延迟列表内。空包测试验证了内置主题回退、Go 基础模式以及 `.gz` 和 TRAMP 文件名处理器。`nerd-icons` 由 `doom-modeline` 在 `after-init-hook` 载入，不属于上述延迟列表；图标字体已安装时 `my/ensure-nerd-icon-font` 不触发下载，`my/nerd-font-install-attempted` 保持 nil。用 `*Messages*` 中的 `Emacs startup` 行查看本机数据。GUI、字体和首次编译成本会随环境变化。
+四次带包空白启动的延迟核查均为 `Deferred features loaded: nil`，覆盖异步桥接、Eglot、Corfu、Cape、Yasnippet、Magit、Vterm、Treemacs、Dashboard、Consult 和 Apheleia。Orderless 属于 `completion-styles`，由 `vertico-mode` 在 `after-init-hook` 载入，与本次数字无关，也不在上述延迟列表内。空包启动验证了内置主题回退、基本编辑和 `.gz`、TRAMP 文件名处理器。另用缺语法场景确认了 Go、Rust 和 Markdown 的回退模式。`nerd-icons` 由 `doom-modeline` 在 `after-init-hook` 载入，不属于上述延迟列表；图标字体已安装时 `my/ensure-nerd-icon-font` 不触发下载，`my/nerd-font-install-attempted` 保持 nil。用 `*Messages*` 中的 `Emacs startup` 行查看本机数据。GUI、字体和首次编译成本会随环境变化。
 
 ## 常见问题
 
