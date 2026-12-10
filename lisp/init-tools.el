@@ -8,6 +8,7 @@
 (defvar vterm-buffer-name)
 (declare-function vterm-send-escape "vterm" ())
 (declare-function treemacs-follow-mode "treemacs-follow-mode" (&optional arg))
+(declare-function treemacs-project-follow-mode "treemacs-project-follow-mode" (&optional arg))
 (declare-function treemacs-filewatch-mode "treemacs-filewatch-mode" (&optional arg))
 (declare-function treemacs-git-mode "treemacs-async" (&optional arg))
 (declare-function treemacs-load-theme "treemacs-themes" (name))
@@ -99,6 +100,7 @@
     (display-line-numbers-mode -1))
   :config
   (treemacs-follow-mode t)
+  (treemacs-project-follow-mode t)
   (treemacs-filewatch-mode t)
   (treemacs-git-mode 'deferred))
 
