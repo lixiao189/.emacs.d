@@ -42,6 +42,9 @@
 (declare-function lsp-format-buffer "lsp-mode" ())
 (declare-function lsp-workspace-restart "lsp-mode" (workspace))
 (declare-function lsp-inlay-hints-mode "lsp-mode" (&optional arg))
+(declare-function lsp-feature? "lsp-mode" (method))
+(declare-function consult-lsp-symbols "consult-lsp" (arg))
+(declare-function xref-push-marker-stack "xref" (&optional m))
 (declare-function which-key-add-key-based-replacements "which-key"
                   (key-sequence replacement))
 
@@ -206,6 +209,30 @@ client so `ty' is selected ahead of pyright and pylsp."
   (my/lsp-configure-clients)
   (when (fboundp 'which-key-add-key-based-replacements)
     (which-key-add-key-based-replacements "C-c l" "LSP")))
+
+(use-package consult-lsp
+  :if (or (locate-library "consult-lsp") use-package-always-ensure)
+  :commands (consult-lsp-symbols consult-lsp-file-symbols consult-lsp-diagnostics)
+  :custom
+  (consult-lsp-min-query-length 1))
+
+(defun my/lsp-workspace-symbol ()
+  "Search workspace symbols via `consult-lsp-symbols' or `xref-find-apropos'."
+  (interactive)
+  (unless (and (bound-and-true-p lsp-managed-mode)
+               (lsp-feature? "workspace/symbol"))
+    (user-error "Current LSP workspace does not support workspace/symbol"))
+  (if (commandp 'consult-lsp-symbols)
+      (let ((origin (point-marker))
+            selected)
+        (unwind-protect
+            (setq selected (call-interactively #'consult-lsp-symbols))
+          (if selected
+              (progn
+                (require 'xref)
+                (xref-push-marker-stack origin))
+            (set-marker origin nil))))
+    (call-interactively #'xref-find-apropos)))
 
 (provide 'init-lsp)
 ;;; init-lsp.el ends here

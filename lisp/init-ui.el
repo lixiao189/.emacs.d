@@ -190,8 +190,7 @@ failures such as an offline network."
   ;; Centaur Tabs owns the visible strip; keep the frame tab bar hidden while
   ;; leaving its window-configuration workspaces reachable through `C-x t'.
   (setq tab-bar-show nil)
-  :bind (("s-t" . tab-new)
-         ("s-T" . tab-undo)))
+  :bind ("s-T" . tab-undo))
 
 (declare-function dashboard-open "dashboard")
 (declare-function dashboard-resize-on-hook "dashboard")

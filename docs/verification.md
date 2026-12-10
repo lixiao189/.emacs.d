@@ -98,6 +98,7 @@ emacs -Q --batch -l tests/lsp-company-test.el -f ert-run-tests-batch-and-exit
 emacs -Q --batch -l tests/completion-fallback-test.el -f ert-run-tests-batch-and-exit
 emacs -Q --batch -l tests/gc-idle-test.el -f ert-run-tests-batch-and-exit
 emacs -Q --batch -l tests/diff-hl-test.el -f ert-run-tests-batch-and-exit
+emacs -Q --batch -l tests/workspace-symbol-test.el -f ert-run-tests-batch-and-exit
 ```
 
 LSP 测试进程不会加载 `early-init.el`，因此在加载包之前自行设置 `LSP_USE_PLISTS`，与 lsp 包的编译方式保持一致。若该用例报告 plist 相关的失败，先按[语言支持](languages-and-setup.md#多语言支持)中的步骤重装 lsp 包，而不是放宽断言。
@@ -120,7 +121,7 @@ env -u EMACS_BOOTSTRAP emacs -nw --init-directory "$PWD" --eval \
              (lambda ()
                (message "Deferred features loaded: %S"
                         (seq-filter (lambda (feature)
-                                      (memq feature (quote (lsp-mode lsp-completion lsp-pyright company company-capf cape yasnippet magit vterm treemacs dashboard consult apheleia))))
+                                      (memq feature (quote (lsp-mode lsp-completion lsp-pyright company company-capf cape yasnippet magit vterm treemacs dashboard consult consult-lsp apheleia))))
                                     features)))
              95)'
 ```

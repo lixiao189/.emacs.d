@@ -186,7 +186,7 @@ a timer that is still in `timer-idle-list'."
 (defconst my/bootstrap-package-list
   '(no-littering exec-path-from-shell doom-themes nerd-icons doom-modeline
     centaur-tabs dashboard indent-bars rainbow-delimiters avy vertico orderless
-    marginalia nerd-icons-completion consult embark embark-consult company
+    marginalia nerd-icons-completion consult consult-lsp embark embark-consult company
     cape yasnippet lsp-mode lsp-pyright vterm vterm-toggle treemacs
     treemacs-nerd-icons treemacs-magit diff-hl magit eldoc-box apheleia)
   "Installable packages declared across the configuration modules.")

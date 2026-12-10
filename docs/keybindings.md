@@ -20,7 +20,7 @@
 | `C-x 0` / `C-x 1` | 关闭当前分屏 / 保留当前分屏并关闭同一 frame 内的其他分屏 |
 | `Cmd+W` | 优先关闭当前分屏。只剩主编辑区时关闭当前文件或未命名标签，没有编辑器时关闭 frame |
 | `Cmd+1` 至 `Cmd+9`、`Cmd+{` / `Cmd+}`、`Option+Cmd+←/→` | 在 Centaur Tabs 中选择第 N 个可见标签、上一个或下一个标签 |
-| `Cmd+T` / `Cmd+Shift+T` | 新建工作区布局 / 恢复关闭的工作区布局。其他布局操作使用 `C-x t` 前缀 |
+| `Cmd+Shift+T` | 恢复关闭的工作区布局。新建等其他布局操作使用 `C-x t` 前缀 |
 | `Option+Z` | 切换 `visual-line-mode` |
 | `Cmd+B`、`Cmd+Shift+E` | 切换 Treemacs、选中 Treemacs 窗口 |
 | `Cmd+J`、`Ctrl+反引号`、`C-c t t` | 切换项目 Vterm |
@@ -78,6 +78,7 @@ Centaur Tabs 在编辑分屏顶部显示已打开的文件和 `Cmd+N` 创建的 
 | `Cmd+F` | 搜索当前缓冲区（`consult-line`，缺包时 `isearch-forward`） |
 | `Cmd+Shift+F` | 用 ripgrep 搜索项目（`consult-ripgrep`，缺包时 `project-find-regexp`） |
 | `Cmd+G`、`Cmd+Shift+G` | 下一个、上一个符号出现位置；在 Isearch 内重复或反向重复搜索 |
+| `Cmd+T` | 跳转到工作区符号（LSP Mode 支持时使用 `consult-lsp-symbols`，其次 `consult-imenu-multi`，缺包时 `xref-find-apropos` 或 `imenu`） |
 | `Cmd+Shift+O` | 跳转到缓冲区内的符号（`consult-imenu`，缺包时 `imenu`） |
 | `Option+Cmd+F` | `query-replace` |
 | `Cmd+Shift+H` | 项目级正则替换 |
@@ -175,6 +176,7 @@ Vterm Toggle、Treemacs、Magit、Diff-hl、Apheleia 等第三方包的专用键
 | `Cmd+P` | `project-find-file` | `find-file`（不在项目内） |
 | `Cmd+F` | `consult-line` | `isearch-forward` |
 | `Cmd+Shift+F` | `consult-ripgrep` | `project-find-regexp` |
+| `Cmd+T` | `consult-lsp-symbols` / `consult-imenu-multi` | `xref-find-apropos` 或 `imenu` |
 | `Cmd+Shift+O` | `consult-imenu` | `imenu` |
 | `Cmd+Shift+M`（Flymake 开启时） | `consult-flymake` | `flymake-show-buffer-diagnostics` |
 | `Cmd+.` | `lsp-execute-code-action` | `embark-dwim`，再退到 `complete-symbol` |
