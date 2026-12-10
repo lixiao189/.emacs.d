@@ -3,9 +3,10 @@
 ;;; Commentary:
 
 ;; LSP Mode is the language-server client for C, C++, Python, Go and Rust.
-;; Corfu consumes `lsp-completion-at-point' natively because the completion
-;; provider is `:none', so no company backend is installed.  Flymake renders
-;; diagnostics and xref provides navigation; both are the built-in defaults.
+;; Company consumes `lsp-completion-at-point' through `company-capf' because
+;; the completion provider is `:none', so no language-specific Company backend
+;; is installed.  Flymake renders diagnostics and xref provides navigation;
+;; both are the built-in defaults.
 ;;
 ;; Servers start only for local source buffers up to two megabytes, the
 ;; client loads on demand, and a missing package or server leaves the buffer
@@ -177,7 +178,7 @@ client so `ty' is selected ahead of pyright and pylsp."
         lsp-client-packages '(lsp-clangd lsp-go lsp-rust lsp-pylsp lsp-pyright)
         lsp-session-file (expand-file-name "var/lsp-session-v1" user-emacs-directory)
         lsp-request-while-no-input-may-block nil ; candidates never block input
-        lsp-completion-provider :none       ; native Corfu through CAPF only
+        lsp-completion-provider :none       ; Company reads the native CAPF
         lsp-diagnostics-provider :flymake   ; Flymake, never Flycheck
         lsp-enable-on-type-formatting nil   ; no on-type edits (RET between braces)
         lsp-before-save-edits nil           ; no server edits before saving

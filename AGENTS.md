@@ -13,7 +13,7 @@
 | `lisp/init-editor.el` | VS Code 风格 Cmd 键位、`Cmd+K` 前缀、Cmd+鼠标左键跳转定义、Which-Key、Repeat、EditorConfig 和 Avy |
 | `lisp/init-completion.el` | 按顺序装配 minibuffer 与缓冲区补全 |
 | `lisp/init-minibuffer.el` | minibuffer 搜索、匹配与候选操作 |
-| `lisp/init-buffer-completion.el` | Corfu、Cape、Yasnippet 和 LSP CAPF 的缓冲区补全 |
+| `lisp/init-buffer-completion.el` | Company、Cape、Yasnippet 和 LSP CAPF 的缓冲区补全 |
 | `lisp/init-tools.el` | Vterm、Treemacs、Diff-hl、Magit 和 Project |
 | `lisp/init-treesit.el` | 语法版本、可用性检测、安装与状态命令、主模式回退 |
 | `lisp/init-dev.el` | 开发模块入口、Flymake、Eldoc、多语言格式化与编译 |
@@ -25,10 +25,10 @@
 - 保留 `my/restore-file-name-handlers` 在 `after-init-hook` 深度 `-99` 的恢复顺序。合并启动期间新增的处理器，并在 `recentf` 和命令行文件处理之前恢复 `.gz` 和 TRAMP 支持。
 - 常规启动须离线可用。第三方包用 `locate-library` 或显式 bootstrap 条件防护，缺包时保留内置 `modus-vivendi-tinted` 与基本编辑能力。安装由 `M-x my/bootstrap-packages` 显式触发并刷新 quickstart，或在安装会话设置 `EMACS_BOOTSTRAP=1`，完成后运行 `M-x my/update-package-quickstart`。普通启动取消该环境变量。
 - 保持 `use-package-always-defer t`。新增包通过命令、绑定或实际使用场景的 hook 加载，避免把功能带入冷启动。保留必要的启动组件及其加载顺序。
-- `init-completion` 先加载 `init-minibuffer`，再加载 `init-buffer-completion`。两个子模块各自注册配置。Corfu 挂 prog/shell/eshell/conf 模式，Cape 随 Corfu 加载，Yasnippet 按需加载。补全缓冲区局部设置 `completion-ignore-case` 为 `t`。
-- LSP Mode 在支持的本地源码缓冲区按需启动，使用原生 CAPF 和 `lsp-completion-provider :none`。Corfu 自动候选查询应可被新输入打断。LSP 缓冲区局部设 `corfu-popupinfo-delay` 为 `nil`，避免自动文档同步 resolve。手动文档与显式确认沿用上游行为。LSP 禁用按键触发的格式化、保存前编辑和保存时格式化。
-- `LSP_USE_PLISTS` 由 `early-init.el` 设为 `"true"`，JSON 反序列化为 plist。`lsp-protocol` 在字节编译时读取该环境变量，值必须与 lsp 包的编译方式一致：改动它须删除 `elpa/lsp-mode-*`、由经过 `early-init.el` 的会话重装，并清空 `eln-cache` 与 `var/eln-cache`。`tests/lsp-corfu-test.el` 不加载 `early-init.el`，因此自行设置同一变量。保持 `lsp-log-io`、`lsp-enable-file-watchers`、`lsp-enable-links` 与 `lsp-enable-text-document-color` 为 `nil`，避免空闲与每次改动反复查询服务器；`read-process-output-max`、稳态 GC 阈值和 `lsp-idle-delay` 沿用现有取值。
-- Corfu 自动补全使用 `corfu-auto-trigger ""`。LSP 补全缓冲区使用 0.01 秒和 1 字符阈值，普通缓冲区使用 0.25 秒和 2 字符阈值。普通缓冲区的 `corfu-popupinfo-delay` 保留 `'(nil . 0.5)`，`corfu-popupinfo-hide` 为 `t`。`cape-dabbrev-buffer-function` 为 `#'current-buffer`，用 `my/cape-dabbrev` 在 `input-pending-p` 时跳过扫描。大缓冲区的扫描窗口使用带标签的 `with-restriction`，确保 Emacs 内部的 `widen` 无法解除边界。
+- `init-completion` 先加载 `init-minibuffer`，再加载 `init-buffer-completion`。两个子模块各自注册配置。Company 挂 prog/shell/eshell/conf 模式，`company-backends` 只含 `company-capf`，Cape 随 Company 加载，Yasnippet 按需加载。补全缓冲区局部设置 `completion-ignore-case` 为 `t`。
+- LSP Mode 在支持的本地源码缓冲区按需启动，使用原生 CAPF 和 `lsp-completion-provider :none`。Company 自动候选查询应可被新输入打断。LSP 的 Capf 保持独占（不设 `:exclusive no`）：非独占会让 `completion--capf-wrapper` 在每次取数据时探测补全表，从而重复请求服务器并使 `:exit-function` 使用的 marker 失效。补全不自动查询候选文档，文档由 `M-h` 与 `Cmd+K Cmd+I` 显式查看。LSP 禁用按键触发的格式化、保存前编辑和保存时格式化。
+- `LSP_USE_PLISTS` 由 `early-init.el` 设为 `"true"`，JSON 反序列化为 plist。`lsp-protocol` 在字节编译时读取该环境变量，值必须与 lsp 包的编译方式一致：改动它须删除 `elpa/lsp-mode-*`、由经过 `early-init.el` 的会话重装，并清空 `eln-cache` 与 `var/eln-cache`。`tests/lsp-company-test.el` 不加载 `early-init.el`，因此自行设置同一变量。保持 `lsp-log-io`、`lsp-enable-file-watchers`、`lsp-enable-links` 与 `lsp-enable-text-document-color` 为 `nil`，避免空闲与每次改动反复查询服务器；`read-process-output-max`、稳态 GC 阈值和 `lsp-idle-delay` 沿用现有取值。
+- Company 的补全窗口固定使用 `company-childframe-frontend`，`company-selection-default` 为 `0`、`company-abort-on-unique-match` 为 `nil`、`company-require-match` 为 `nil`，对齐 VS Code 的预选与不强制匹配行为；`TAB`/`RET` 接受候选，方向键与 `C-n`/`C-p` 循环切换，`Escape` 关闭。LSP 补全缓冲区使用 0.01 秒和 1 字符阈值，普通缓冲区使用 0.25 秒和 2 字符阈值。候选图标由 `my/company-nerd-icons-margin` 用 `nerd-icons` 的 codicon 渲染，缺包时退化为无图标。`cape-dabbrev-buffer-function` 为 `#'current-buffer`，用 `my/cape-dabbrev` 在 `input-pending-p` 时跳过扫描。大缓冲区的扫描窗口使用带标签的 `with-restriction`，确保 Emacs 内部的 `widen` 无法解除边界。
 - 图标统一使用 `nerd-icons`，禁止引入 `all-the-icons`。GUI 的 `diff-hl` 使用左 fringe，`flymake` 使用右 fringe。TTY 的 `diff-hl` 使用 margin。Diff-hl 在本地用异步差异进程刷新，上一组结果读完后再启动排队的刷新，防止复用同一输出缓冲区时标记错位。
 - 图标码位必须由只含图标的 `Symbols Nerd Font Mono` 渲染，不能用编程字体。`my/setup-fonts` 通过前置 `my/nerd-icon-char-ranges`（仅含 `nerd-icons` 使用的私用区 PUA 码位，不拦截普通 Unicode 符号）的 fontset 映射实现，并同步 `nerd-icons-font-family`。GUI 正文和 `han` 首选 `Maple Mono NF CN`，缺失时正文依次回退到 `SF Mono`、`Menlo`，`han` 回退到 `PingFang SC`。在每个图形 frame（含 daemon 新建 frame）上重新应用字体设置。
 - 图标字体缺失时仅允许 `my/ensure-nerd-icon-font` 补装：限交互式图形 frame、`locate-library` 命中 `nerd-icons`、字体已存在时不 `require`、单会话防重入标记，并用 `condition-case` 包住 `(require 'nerd-icons nil t)` 与 `(nerd-icons-install-fonts t)`，保证离线启动从不报错。
@@ -39,7 +39,6 @@
 
 ## 验证门禁
 
-- 改动后必须执行 `docs/verification.md` 的括号检查、临时副本 quickstart 刷新和字节编译，无输出、无错误才算通过。
-- 涉及启动路径、终端、语言或保存链路时，补齐该文档的空包离线验收、三次带包启动实测和场景复测。
-- 补全改动还需运行 `docs/verification.md` 中的 ERT/mock、真实 clangd 与延迟门禁。
-- 未通过验证不得提交；`README.md` 和 `docs/` 中的说明须与 `lisp/*.el` 的实际绑定与行为保持一致。
+- 自动门禁由 agent 在无 tty 的 `emacs --batch` 会话中直接运行，必须全部通过：`docs/verification.md` 的括号检查、临时副本 quickstart 刷新与字节编译、空包离线验收和 ERT 回归。括号检查无输出，quickstart 刷新与字节编译无错误，空包验收退出码为 0，ERT 全绿。
+- 涉及启动路径、终端、语言或保存链路时，`docs/verification.md` 中依赖真实终端、图形 frame 或实际按键的“需人工执行”清单（带包启动实测、真实 clangd 与补全按键、场景复测）由人工逐项确认。agent 不要用 `emacs -nw`、`script` 等方式尝试绕过无 tty 的限制。
+- 未通过自动门禁不得提交；`README.md` 和 `docs/` 中的说明须与 `lisp/*.el` 的实际绑定与行为保持一致。

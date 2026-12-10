@@ -19,7 +19,7 @@
 
 ## 模块边界
 
-`init.el` 通过 `init-completion` 加载 minibuffer 和缓冲区补全。两个模块分别注册配置。`init-minibuffer` 负责搜索、匹配和候选操作。`init-buffer-completion` 负责 Corfu、Cape 和 Yasnippet。开发模块负责在支持的源码缓冲区启动语言服务器。
+`init.el` 通过 `init-completion` 加载 minibuffer 和缓冲区补全。两个模块分别注册配置。`init-minibuffer` 负责搜索、匹配和候选操作。`init-buffer-completion` 负责 Company、Cape 和 Yasnippet。开发模块负责在支持的源码缓冲区启动语言服务器。
 
 ```mermaid
 flowchart LR
@@ -28,9 +28,9 @@ flowchart LR
     D[开发模块] -. 按需加载 .-> L[LSP Mode]
     L --> C[completion-at-point-functions]
     B --> C
-    C --> U[Corfu]
+    C --> U[Company]
 ```
 
-LSP Mode 提供原生 CAPF，Corfu 使用标准补全表显示结果，Cape 提供本地候选回退。自动候选查询可被新输入打断。候选文档由用户显式打开。确认候选后由 LSP Mode 与 Yasnippet 处理插入和附加编辑。
+LSP Mode 提供原生 CAPF，Company 通过 `company-capf` 使用标准补全表显示结果，Cape 提供本地候选回退。自动候选查询可被新输入打断。候选文档由用户显式打开。确认候选后由 LSP Mode 与 Yasnippet 处理插入和附加编辑。
 
 补全与语言服务的运行时门禁见[修改后的验证](verification.md#补全与语言服务回归)。

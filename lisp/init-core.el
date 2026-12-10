@@ -109,8 +109,8 @@
 (defconst my/bootstrap-package-list
   '(no-littering exec-path-from-shell doom-themes nerd-icons doom-modeline
     centaur-tabs dashboard indent-bars rainbow-delimiters avy vertico orderless
-    marginalia nerd-icons-completion consult embark embark-consult corfu
-    nerd-icons-corfu cape yasnippet lsp-mode lsp-pyright vterm vterm-toggle treemacs
+    marginalia nerd-icons-completion consult embark embark-consult company
+    cape yasnippet lsp-mode lsp-pyright vterm vterm-toggle treemacs
     treemacs-nerd-icons treemacs-magit diff-hl magit eldoc-box apheleia)
   "Installable packages declared across the configuration modules.")
 

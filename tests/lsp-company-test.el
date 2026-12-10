@@ -1,8 +1,8 @@
-;;; lsp-corfu-test.el --- LSP Mode + native Corfu integration tests -*- lexical-binding: t; -*-
+;;; lsp-company-test.el --- LSP Mode + Company integration tests -*- lexical-binding: t; -*-
 
 ;;; Commentary:
 
-;; Integration tests for the production LSP Mode + native Corfu setup.
+;; Integration tests for the production LSP Mode + Company setup.
 ;;
 ;; Every test opens a real C++ file through the configuration entry point:
 ;; the buffer is visited with `find-file-noselect', so whatever the
@@ -14,7 +14,7 @@
 ;;
 ;; Run from the repository root:
 ;;
-;;   emacs -Q --batch -l tests/lsp-corfu-test.el -f ert-run-tests-batch-and-exit
+;;   emacs -Q --batch -l tests/lsp-company-test.el -f ert-run-tests-batch-and-exit
 
 ;;; Code:
 
@@ -50,9 +50,9 @@
 (setq use-package-always-defer t)
 (require 'init-completion)
 (require 'init-dev)
-(require 'corfu)
-(require 'corfu-auto)
-(require 'corfu-popupinfo)
+(require 'company)
+(require 'company-capf)
+(require 'company-childframe)
 (require 'cape)
 (require 'yasnippet)
 (require 'cc-mode)
@@ -138,9 +138,9 @@
     (unless (funcall predicate)
       (ert-fail (list 'timeout (or label predicate)
                       (list :completions (my/lsp-test-kinds)
-                            :candidates (and (boundp 'corfu--candidates)
+                            :candidates (and (boundp 'company-candidates)
                                              (mapcar #'substring-no-properties
-                                                     corfu--candidates))
+                                                     company-candidates))
                             :draws my/lsp-test-draws
                             :sync my/lsp-test-sync-requests))))
     t))
@@ -160,10 +160,10 @@
   (my/lsp-test-command #'self-insert-command char))
 
 (defun my/lsp-test-popup-p ()
-  (and (> my/lsp-test-draws 0) (consp corfu--candidates)))
+  (and (> my/lsp-test-draws 0) (consp company-candidates)))
 
 (defun my/lsp-test-labels ()
-  (mapcar #'substring-no-properties corfu--candidates))
+  (mapcar #'substring-no-properties company-candidates))
 
 (defun my/lsp-test-eob-goto (needle)
   (goto-char (point-min))
@@ -242,7 +242,7 @@ SOURCE is written to main.cpp.  OPTIONS:
   :delay       mock completion delay"
   (declare (indent 1) (debug ((form &rest form) body)))
   `(let* ((my/lsp-test-directory (file-name-as-directory
-                                  (make-temp-file "lsp-corfu-" t)))
+                                  (make-temp-file "lsp-company-" t)))
           (my/lsp-test-log (expand-file-name "wire.jsonl" my/lsp-test-directory))
           (my/lsp-test-draws 0)
           (my/lsp-test-sync-requests nil)
@@ -270,11 +270,13 @@ SOURCE is written to main.cpp.  OPTIONS:
            (should (memq 'my/lsp-ensure-maybe c++-mode-hook))
            (cl-letf (((symbol-function 'lsp-deferred)
                       (lambda (&optional _) (lsp)))
-                     ((symbol-function 'corfu--popup-support-p) (lambda () t))
+                     ;; Batch Emacs has no child frames.  Report them as
+                     ;; usable and count the draws instead of creating one, so
+                     ;; the production frontends stay in charge.
+                     ((symbol-function 'posframe-workable-p) (lambda () t))
                      ((symbol-function 'pos-visible-in-window-p) (lambda (&rest _) t))
-                     ((symbol-function 'corfu--popup-show)
+                     ((symbol-function 'company-childframe-show)
                       (lambda (&rest _) (cl-incf my/lsp-test-draws)))
-                     ((symbol-function 'corfu-popupinfo--show) #'ignore)
                      ((symbol-function 'lsp-request)
                       (lambda (method &rest args)
                         (when (member method '("textDocument/completion"
@@ -310,17 +312,16 @@ SOURCE is written to main.cpp.  OPTIONS:
 
 ;;; Smoke: production wiring
 
-(ert-deftest my/lsp-corfu-production-configuration ()
-  "The production entry starts LSP and installs native Corfu completion."
+(ert-deftest my/lsp-company-production-configuration ()
+  "The production entry starts LSP and installs Company on the native Capf."
   (skip-unless (my/lsp-test-mock-available-p))
   (my/lsp-test-with-workspace ("int main() { return 0; }\n"
                                :scenario "complete")
     (should (memq major-mode '(c++-mode c++-ts-mode)))
-    ;; Upstream Capf integration only: no Company backend is installed.
+    ;; Upstream Capf integration only: `company-capf' is the sole backend.
     (should (eq lsp-completion-provider :none))
     ;; JSON deserializes into plists, matching how the packages were compiled.
     (should lsp-use-plists)
-    (should-not (bound-and-true-p company-mode))
     (should lsp-completion-enable)
     (should lsp-enable-snippet)
     (should lsp-completion-enable-additional-text-edit)
@@ -334,36 +335,35 @@ SOURCE is written to main.cpp.  OPTIONS:
     (should-not lsp-enable-text-document-color)
     ;; Production replaces the upstream Capf with its non-exclusive wrapper
     ;; while keeping the native LSP completion table.
-    (should (memq 'my/lsp-completion-capf completion-at-point-functions))
+    (should (memq 'my/lsp-company-capf completion-at-point-functions))
     (should-not (memq 'lsp-completion-at-point completion-at-point-functions))
     (should (bound-and-true-p lsp-completion-mode))
-    (should (local-variable-p 'corfu-popupinfo-delay))
-    (should-not corfu-popupinfo-delay)
     (should (lsp-feature? "textDocument/completion"))
-    ;; Native Corfu auto completion and case-insensitive matching.
-    (should (bound-and-true-p corfu-mode))
-    (should corfu-auto)
-    (should (= corfu-auto-delay 0.01))
-    (should (= corfu-auto-prefix 1))
-    (should (equal corfu-auto-trigger ""))
+    ;; Company renders the native Capf and preselects the first candidate.
+    (should (bound-and-true-p company-mode))
+    (should (equal company-backends '(company-capf)))
+    (should (= company-idle-delay 0.01))
+    (should (= company-minimum-prefix-length 1))
+    (should (eq company-selection-default 0))
+    (should-not company-abort-on-unique-match)
     (should (local-variable-p 'completion-ignore-case))
     (should completion-ignore-case)
     ;; The removed private bridge library must not be loaded.
     (should-not (featurep 'init-eglot-corfu))
     (lsp-completion-mode -1)
-    (should (= corfu-auto-delay 0.25))
-    (should (= corfu-auto-prefix 2))
-    (setq-local corfu-auto-prefix 4)
+    (should (= company-idle-delay 0.25))
+    (should (= company-minimum-prefix-length 2))
+    (setq-local company-minimum-prefix-length 4)
     (lsp-completion-mode 1)
     (lsp-completion-mode 1)
-    (should (= corfu-auto-prefix 1))
+    (should (= company-minimum-prefix-length 1))
     (lsp-completion-mode -1)
-    (should (= corfu-auto-prefix 4))
-    (should-not (local-variable-p 'corfu-auto-delay))))
+    (should (= company-minimum-prefix-length 4))
+    (should-not (local-variable-p 'company-idle-delay))))
 
 ;;; Auto candidates, cache and responsiveness
 
-(ert-deftest my/lsp-corfu-stops-query-when-input-is-pending ()
+(ert-deftest my/lsp-company-stops-query-when-input-is-pending ()
   "A cancelled lookup must not fall through to other completion styles."
   (let (pending)
     (cl-letf (((symbol-function 'input-pending-p) (lambda (&optional _) pending))
@@ -372,31 +372,34 @@ SOURCE is written to main.cpp.  OPTIONS:
                  (list 1 1 (lambda (&rest _)
                              (setq pending t)
                              '("Widget"))))))
-      (let ((table (nth 2 (my/lsp-nonexclusive-capf))))
+      (let ((table (nth 2 (my/lsp-company-capf))))
         (should (eq (while-no-input
                       (funcall table "W" nil t)
                       (ert-fail "Continued an interrupted query"))
                     t))
         (should (equal (funcall table "W" nil t) '("Widget")))))))
 
-(ert-deftest my/lsp-corfu-auto-candidates-do-not-block-typing ()
+(ert-deftest my/lsp-company-auto-candidates-do-not-block-typing ()
   "A slow server must not delay self-insert or add synchronous RPCs."
   (skip-unless (my/lsp-test-mock-available-p))
   (my/lsp-test-with-workspace
       ("// Widget\nint main() {\n  obj\n}\n"
        :scenario "complete" :delay 0.4 :honor-cancel t)
     (my/lsp-test-eob-goto "obj")
-    (should (bound-and-true-p corfu-mode))
-    ;; Type the server's trigger character: Corfu must start a candidate
+    (should (bound-and-true-p company-mode))
+    ;; Type the server's trigger character: Company must start a candidate
     ;; request without a blocking command.
     (should (< (my/lsp-test-type ?.) 150))
     (my/lsp-test-wait #'my/lsp-test-popup-p 5 "auto popup did not appear")
     (should (member "Widget" (my/lsp-test-labels)))
     (should (= 1 (length (my/lsp-test-completions))))
-    (should (equal (my/lsp-test-kinds) '(1)))
+    ;; Company fetches non-essentially, so the server sees the trigger
+    ;; character and answers with its trigger-character completion list.
+    (should (equal (my/lsp-test-kinds) '(2)))
+    (should (equal (my/lsp-test-trigger-characters) '(".")))
     ;; The server trigger character is what made the empty-prefix popup
-    ;; possible even though `corfu-auto-prefix' is 1.
-    (let ((capf (my/lsp-completion-capf)))
+    ;; possible even though `company-minimum-prefix-length' is 1.
+    (let ((capf (my/lsp-company-capf)))
       (should capf)
       (should (eq (plist-get (nthcdr 3 capf) :company-prefix-length) t)))
     ;; The mock is driven by the production clangd client.
@@ -415,7 +418,7 @@ SOURCE is written to main.cpp.  OPTIONS:
     (should-not (my/lsp-test-resolves))
     (should-not my/lsp-test-sync-requests)))
 
-(ert-deftest my/lsp-corfu-pending-request-is-interruptible ()
+(ert-deftest my/lsp-company-pending-request-is-interruptible ()
   "While a slow completion request is pending, the command loop stays usable."
   (skip-unless (my/lsp-test-mock-available-p))
   (my/lsp-test-with-workspace
@@ -456,7 +459,7 @@ SOURCE is written to main.cpp.  OPTIONS:
 
 ;;; Additional text edits and snippets
 
-(ert-deftest my/lsp-corfu-applies-additional-text-edits ()
+(ert-deftest my/lsp-company-applies-additional-text-edits ()
   "Accepting a candidate applies the server's additionalTextEdits once."
   (skip-unless (my/lsp-test-mock-available-p))
   (my/lsp-test-with-workspace
@@ -466,12 +469,12 @@ SOURCE is written to main.cpp.  OPTIONS:
     (my/lsp-test-type ?.)
     (my/lsp-test-wait #'my/lsp-test-popup-p 5 "popup did not appear")
     (should (member "Widget" (my/lsp-test-labels)))
-    (call-interactively #'corfu-insert)
+    (call-interactively #'company-complete-selection)
     (should (equal (buffer-string)
                    "import;\n// heading\nint main() {\n  obj.Widget_1_0\n}\n// end\n// tail"))
     (should-not (my/lsp-test-resolves))))
 
-(ert-deftest my/lsp-corfu-expands-snippets-with-yasnippet ()
+(ert-deftest my/lsp-company-expands-snippets-with-yasnippet ()
   "A snippet candidate is expanded by yasnippet and TAB moves to $0."
   (skip-unless (my/lsp-test-mock-available-p))
   (my/lsp-test-with-workspace ("// heading\nint main() {\n  obj\n}\n"
@@ -480,7 +483,7 @@ SOURCE is written to main.cpp.  OPTIONS:
     (should (bound-and-true-p yas-minor-mode))
     (my/lsp-test-type ?.)
     (my/lsp-test-wait #'my/lsp-test-popup-p 5 "popup did not appear")
-    (call-interactively #'corfu-insert)
+    (call-interactively #'company-complete-selection)
     (should (equal (buffer-string)
                    "// heading\nint main() {\n  obj.Widget(arg)\n}\n"))
     (should (yas-active-snippets))
@@ -491,7 +494,7 @@ SOURCE is written to main.cpp.  OPTIONS:
     (should (looking-at-p "\n"))
     (should (eq (char-before) ?\)))))
 
-(ert-deftest my/lsp-corfu-applies-resolved-additional-text-edits ()
+(ert-deftest my/lsp-company-applies-resolved-additional-text-edits ()
   "Edits delivered by completionItem/resolve are applied asynchronously."
   (skip-unless (my/lsp-test-mock-available-p))
   (my/lsp-test-with-workspace
@@ -500,7 +503,7 @@ SOURCE is written to main.cpp.  OPTIONS:
     (my/lsp-test-eob-goto "obj")
     (my/lsp-test-type ?.)
     (my/lsp-test-wait #'my/lsp-test-popup-p 5 "popup did not appear")
-    (call-interactively #'corfu-insert)
+    (call-interactively #'company-complete-selection)
     (my/lsp-test-wait
      (lambda ()
        (and (string-match-p "\\`import;\n" (buffer-string))
@@ -515,7 +518,7 @@ SOURCE is written to main.cpp.  OPTIONS:
 
 ;;; Candidate session, incomplete results and CAPF fallback
 
-(ert-deftest my/lsp-corfu-incomplete-session-is-requested-again ()
+(ert-deftest my/lsp-company-incomplete-session-is-requested-again ()
   "An incomplete result is re-requested as TriggerForIncompleteCompletions."
   (skip-unless (my/lsp-test-mock-available-p))
   (my/lsp-test-with-workspace
@@ -525,22 +528,22 @@ SOURCE is written to main.cpp.  OPTIONS:
     (my/lsp-test-type ?.)
     (my/lsp-test-wait #'my/lsp-test-popup-p 5 "popup did not appear")
     (should (equal (my/lsp-test-labels) '("Widget" "Wing")))
-    (should (equal (my/lsp-test-kinds) '(1)))
+    (should (equal (my/lsp-test-kinds) '(2)))
     ;; Close the popup so the next keystroke rebuilds the Capf state.  The
     ;; cached result is marked incomplete, so it must be re-requested.
-    (call-interactively #'corfu-quit)
+    (call-interactively #'company-abort)
     (my/lsp-test-type ?w)
     (my/lsp-test-wait (lambda () (= 2 (length (my/lsp-test-completions)))) 5
                       "incomplete result was not requested again")
-    (should (equal (my/lsp-test-kinds) '(1 3)))
+    (should (equal (my/lsp-test-kinds) '(2 3)))
     (my/lsp-test-wait (lambda () (member "Wizard" (my/lsp-test-labels))) 5)
-    (call-interactively #'corfu-insert)
+    (call-interactively #'company-complete-selection)
     (should (equal (buffer-string)
                    "// heading\nint main() {\n  obj.Widget_2_0\n}\n"))
     (should (= 2 (length (my/lsp-test-completions))))
     (should-not (my/lsp-test-resolves))))
 
-(ert-deftest my/lsp-corfu-falls-back-to-cape-candidates ()
+(ert-deftest my/lsp-company-falls-back-to-cape-candidates ()
   "Where the server has no candidates, the Cape Capfs still complete."
   (skip-unless (my/lsp-test-mock-available-p))
   (my/lsp-test-with-workspace ("// alpha al\nint main() { return 0; }\n"
@@ -550,7 +553,7 @@ SOURCE is written to main.cpp.  OPTIONS:
     (should-not (lsp-completion-at-point))
     ;; Auto completion in the comment must come from a Cape Capf.
     (my/lsp-test-type ?p)
-    (my/lsp-test-wait (lambda () (and corfu--candidates
+    (my/lsp-test-wait (lambda () (and company-candidates
                                       (member "alpha" (my/lsp-test-labels))))
                       5 "Cape fallback candidate did not appear")
     (should (member "alpha" (my/lsp-test-labels)))
@@ -558,7 +561,7 @@ SOURCE is written to main.cpp.  OPTIONS:
     (should-not (my/lsp-test-completions))
     (should-not my/lsp-test-sync-requests)))
 
-(ert-deftest my/lsp-corfu-incremental-sync-before-completion ()
+(ert-deftest my/lsp-company-incremental-sync-before-completion ()
   "With incremental sync, didChange still precedes the completion request."
   (skip-unless (my/lsp-test-mock-available-p))
   (my/lsp-test-with-workspace
@@ -580,9 +583,46 @@ SOURCE is written to main.cpp.  OPTIONS:
       (should (= (plist-get entry :version) (plist-get previous :version))))
     (should-not (my/lsp-test-resolves))))
 
+;;; Popup behaviour (VS Code suggestion widget)
+
+(ert-deftest my/lsp-company-popup-keys-match-vscode ()
+  "TAB and RET accept, the arrows and C-n/C-p move, Escape closes."
+  (skip-unless (my/lsp-test-mock-available-p))
+  (my/lsp-test-with-workspace
+      ("// heading\nint main() {\n  obj\n}\n"
+       :scenario "revision" :delay 0.1)
+    (my/lsp-test-eob-goto "obj")
+    (my/lsp-test-type ?.)
+    (my/lsp-test-wait #'my/lsp-test-popup-p 5 "popup did not appear")
+    ;; The first candidate is preselected, so accepting needs no navigation.
+    (should (zerop company-selection))
+    ;; The VS Code navigation keys move the selection and wrap around.
+    (dolist (key '("C-n" "<down>"))
+      (let ((start company-selection))
+        (call-interactively (key-binding (kbd key)))
+        (should (/= start company-selection))))
+    (dolist (key '("C-p" "<up>"))
+      (let ((start company-selection))
+        (call-interactively (key-binding (kbd key)))
+        (should (/= start company-selection))))
+    ;; Escape closes the widget without touching the buffer text.
+    (let ((before (buffer-string)))
+      (call-interactively (key-binding (kbd "<escape>")))
+      (should-not company-candidates)
+      (should (equal (buffer-string) before)))
+    ;; TAB accepts the preselected candidate and applies the server edit.
+    (my/lsp-test-type ?w)
+    (my/lsp-test-wait (lambda () (member "Wizard" (my/lsp-test-labels))) 5
+                      "second revision was not shown")
+    (let ((tab (key-binding (kbd "TAB"))))
+      (should (eq tab #'company-complete-selection))
+      (call-interactively tab))
+    (should (equal (buffer-string)
+                   "// heading\nint main() {\n  obj.Widget_2_0\n}\n"))))
+
 ;;; Real clangd: RET and Flymake
 
-(ert-deftest my/lsp-corfu-cpp-ret-keeps-electric-indentation ()
+(ert-deftest my/lsp-company-cpp-ret-keeps-electric-indentation ()
   "RET between braces keeps c++-mode indentation instead of server formatting."
   (skip-unless (my/lsp-test-clangd-available-p))
   (my/lsp-test-with-workspace ("int main() {\n}\n" :server clangd
@@ -602,7 +642,7 @@ SOURCE is written to main.cpp.  OPTIONS:
     (should-not lsp-enable-on-type-formatting)
     (should-not (memq 'lsp--on-type-formatting post-self-insert-hook))))
 
-(ert-deftest my/lsp-corfu-real-clangd-flymake-diagnostics ()
+(ert-deftest my/lsp-company-real-clangd-flymake-diagnostics ()
   "clangd diagnostics reach Flymake and clear when the error is fixed."
   (skip-unless (my/lsp-test-clangd-available-p))
   (my/lsp-test-with-workspace ("int main() { return undeclared_symbol; }\n"
@@ -630,5 +670,5 @@ SOURCE is written to main.cpp.  OPTIONS:
      (lambda () (null (flymake-diagnostics (point-min) (point-max)))) 20
      "clangd diagnostics did not clear after the fix")))
 
-(provide 'lsp-corfu-test)
-;;; lsp-corfu-test.el ends here
+(provide 'lsp-company-test)
+;;; lsp-company-test.el ends here
