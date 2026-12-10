@@ -8,7 +8,7 @@
 - GUI 正文和中文首选 `Maple Mono NF CN`，正文字号 14 pt。缺失时，正文依次回退到 macOS 自带的 `SF Mono`、`Menlo`，中文使用 `PingFang SC`。系统候选也缺失时，由 Emacs 使用默认字体。
 - Nerd Font 图标使用只含图标的 `Symbols Nerd Font Mono` 渲染。该字体缺失时，交互式图形会话会在 `nerd-icons` 已安装的前提下尝试下载到 `~/Library/Fonts`，详见下方“图标字体首次自动下载”。也可用 `brew install --cask font-symbols-only-nerd-font` 手动安装。图标字体提供 1 em 的步进宽度，避免图标被正文的窄字符格裁切。
 - `rg` 用于 Consult 内容搜索，`fd` 用于 `consult-fd`，`git` 用于版本控制与拉取语法源码。安装语法库需要 C/C++ 工具链，macOS 可用 Xcode Command Line Tools。`cmake`、`libtool` 用于 Vterm 模块构建。
-- LSP 和格式化工具按语言安装。C/C++ 使用 `clangd`、`clang-format`，Python 使用 `ty`、`ruff`，Go 使用 `gopls`、`goimports` 和 Go 工具链提供的 `gofmt`，Rust 使用 `rust-analyzer`、`rustfmt` 和 Cargo，运行 Clippy 还需 `clippy` 组件。
+- LSP 和格式化工具按语言安装。C/C++ 使用 `clangd`、`clang-format`，Python 使用 `pyright`（或 `basedpyright`）、`ruff`，Go 使用 `gopls`、`goimports` 和 Go 工具链提供的 `gofmt`，Rust 使用 `rust-analyzer`、`rustfmt` 和 Cargo，运行 Clippy 还需 `clippy` 组件。
 
 ```sh
 brew tap d12frosted/emacs-plus
@@ -31,7 +31,7 @@ brew install emacs-plus@31 ripgrep fd git cmake libtool
 | 语言 | 语法模式与回退 | LSP Mode 服务器 | Apheleia 格式化 | 项目与编译入口 |
 | --- | --- | --- | --- | --- |
 | C/C++ | `c-ts-mode` / `c++-ts-mode`（C 4 空格，C++ 2 空格），回退到 `c-mode` / `c++-mode` | `clangd`，开启后台索引和 clang-tidy | `clang-format` | `C-c c o` 切换头文件与源文件，`C-x p c` 项目编译 |
-| Python | `python-ts-mode`，回退到 `python-mode` | 依次尝试 `ty server`、`basedpyright-langserver --stdio`、`pyright-langserver --stdio`、`pylsp` | Ruff 先整理导入，再运行格式化 | `pyproject.toml` 可标记项目根，`C-x p c` 项目编译 |
+| Python | `python-ts-mode`，回退到 `python-mode` | 依次尝试 `basedpyright-langserver --stdio`、`pyright-langserver --stdio`、`pylsp` | Ruff 先整理导入，再运行格式化 | `pyproject.toml` 可标记项目根，`C-x p c` 项目编译 |
 | Go | `go-ts-mode`，缺语法时用可用的 `go-mode` 或 `prog-mode`。`go-mod-ts-mode` 需要 `gomod` 语法 | `gopls` | 优先 `goimports`，否则 `gofmt`。本地、未缩窄的 Go 源码缓冲区访问文件且开启 Apheleia 时，在写盘前同步格式化 | `go.mod`、`go.work` 可标记项目根，`C-x p c` 项目编译 |
 | Rust | `rust-ts-mode`，缺语法时用可用的 `rust-mode` 或 `prog-mode` | `rust-analyzer`，启用全部 Cargo features 并用 Clippy 检查 | `rustfmt`，通过离线 Cargo metadata 读取 crate 或 workspace 继承的 edition。无父级 `Cargo.toml` 时用 `2024` | `Cargo.toml` 可标记项目根。`rust-ts-mode` 的 `C-c c b` / `T` / `l` 分别运行 Cargo check / test / clippy |
 

@@ -10,9 +10,9 @@
 ;;
 ;; Servers start only for local source buffers up to two megabytes, the
 ;; client loads on demand, and a missing package or server leaves the buffer
-;; editable offline without ever attempting a download.  The `ty', pyright
-;; family fallback is implemented with client priorities so only one Python
-;; server is selected: ty, then basedpyright, then pyright, then pylsp.
+;; editable offline without ever attempting a download.  The Python server
+;; fallback is implemented with client priorities so only one server is
+;; selected: basedpyright, then pyright, then pylsp.
 ;;
 ;; The tuning recommended by the upstream performance page is spread over
 ;; three files: native JSON comes from the Emacs build, `early-init.el' sets
@@ -108,29 +108,18 @@ missing package leaves the buffer editable offline."
                 rust-ts-mode-hook rust-mode-hook))
   (add-hook hook #'my/lsp-ensure-maybe 90))
 
-(defun my/lsp-register-ty ()
-  "Register `ty' as the preferred Python server.
-The bundled `ty-ls' client is disabled and replaced by a higher priority
-client so `ty' is selected ahead of pyright and pylsp."
-  (lsp-register-client
-   (make-lsp-client
-    :new-connection (lsp-stdio-connection '("ty" "server"))
-    :activation-fn (lsp-activate-on "python")
-    :priority 3
-    :server-id 'ty))
-  (add-to-list 'lsp-disabled-clients 'ty-ls))
-
 (defun my/lsp-configure-clients ()
   "Configure the language-server clients for the supported languages."
   ;; C/C++: keep the project's clangd flags.
   (setq lsp-clients-clangd-args
         '("--background-index" "--clang-tidy" "--completion-style=detailed"
           "--header-insertion=iwyu" "--pch-storage=memory"))
-  ;; Python: ty (registered here) > basedpyright/pyright (lsp-pyright,
-  ;; which runs basedpyright when it is installed) > pylsp (bundled).
+  ;; Python: basedpyright/pyright (lsp-pyright, which runs basedpyright when
+  ;; it is installed) > pylsp (bundled).  The bundled `ty-ls' client stays
+  ;; disabled so a stray `ty' on PATH is never selected.
   (setq lsp-pyright-langserver-command
         (if (executable-find "basedpyright-langserver") "basedpyright" "pyright"))
-  (my/lsp-register-ty)
+  (add-to-list 'lsp-disabled-clients 'ty-ls)
   ;; Go: keep the gopls options used before the migration and run gopls
   ;; directly instead of lsp-mode's default `-remote=auto' daemon sharing.
   ;; `lsp-go-analyses' must be a JSON-serializable hash table: an alist with
