@@ -33,6 +33,12 @@
 ;; sources that are being edited.
 (setq load-prefer-newer t)
 
+;; The lsp packages are byte-compiled for plist deserialization, which
+;; `lsp-protocol' fixes at compile time from this environment variable.  The
+;; production value comes from `early-init.el'; this harness never loads that
+;; file, so it must repeat the setting before `lsp-mode' and its clients load.
+(setenv "LSP_USE_PLISTS" "true")
+
 (setq package-user-dir (or (getenv "EMACS_TEST_ELPA")
                            (expand-file-name "elpa" my/lsp-test-root))
       package-quickstart nil)
@@ -312,12 +318,20 @@ SOURCE is written to main.cpp.  OPTIONS:
     (should (memq major-mode '(c++-mode c++-ts-mode)))
     ;; Upstream Capf integration only: no Company backend is installed.
     (should (eq lsp-completion-provider :none))
+    ;; JSON deserializes into plists, matching how the packages were compiled.
+    (should lsp-use-plists)
     (should-not (bound-and-true-p company-mode))
     (should lsp-completion-enable)
     (should lsp-enable-snippet)
     (should lsp-completion-enable-additional-text-edit)
     ;; Either value selects Flymake; :auto must not fall back to flycheck.
     (should (memq lsp-diagnostics-provider '(:flymake t)))
+    ;; Nothing wakes the server on every edit: no IO log, no file watchers, no
+    ;; document links on idle and no document colors per change.
+    (should-not lsp-log-io)
+    (should-not lsp-enable-file-watchers)
+    (should-not lsp-enable-links)
+    (should-not lsp-enable-text-document-color)
     ;; Production replaces the upstream Capf with its non-exclusive wrapper
     ;; while keeping the native LSP completion table.
     (should (memq 'my/lsp-completion-capf completion-at-point-functions))

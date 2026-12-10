@@ -89,6 +89,8 @@ emacs -Q --batch -l tests/lsp-corfu-test.el -f ert-run-tests-batch-and-exit
 emacs -Q --batch -l tests/completion-fallback-test.el -f ert-run-tests-batch-and-exit
 ```
 
+LSP 测试进程不会加载 `early-init.el`，因此在加载包之前自行设置 `LSP_USE_PLISTS`，与 lsp 包的编译方式保持一致。若该用例报告 plist 相关的失败，先按[语言支持](languages-and-setup.md#多语言支持)中的步骤重装 lsp 包，而不是放宽断言。
+
 确认 LSP 管理的缓冲区使用原生 CAPF，`lsp-completion-provider` 等于 `:none`。用 `M-: (list corfu-auto-delay corfu-auto-prefix corfu-popupinfo-delay)` 查看当前缓冲区设置。LSP 补全启用时返回 `(0.01 1 nil)`，普通缓冲区默认返回 `(0.25 2 (nil . 0.5))`。关闭 LSP 补全后检查原局部设置已恢复。用 `M-: completion-at-point-functions` 核对只有一个 LSP 候选源，以及其余 CAPF 保留。空候选、关闭语言服务与缺包场景应保留本地补全。
 
 用 `tests/mock-completion-lsp.py --delay 0.3 --resolve ok --resolve-delay 0.3 --scenario incomplete --honor-cancel --log <新路径>` 作为临时 clangd 联系命令。每次使用独立日志。对照已有弹窗与尚未弹窗的场景，从外部 TTY 或 NS 实际注入按键。待日志确认发出 `textDocument/completion` 后发送下一键。记录写入按键到文本插入、命令结束和候选出现的独立耗时。确认新键在服务器回包前写入，最终文本完整，协议中有取消，浏览候选期间没有 `completionItem/resolve`。停下来时确认候选出现，再手动用 `M-d` 验证文档查询。用 `revision` 场景核对菜单打开后服务器更换候选的行为。

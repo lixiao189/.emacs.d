@@ -23,6 +23,14 @@
       package-quickstart t
       package-quickstart-file (expand-file-name "var/package-quickstart.el" user-emacs-directory))
 
+;; LSP Mode deserializes JSON into plists, which is faster and allocates less
+;; than the hash-table representation.  `lsp-protocol' reads this environment
+;; variable while defining its accessor macros, so the value is fixed when the
+;; lsp packages are byte-compiled: it must never change between the install and
+;; later sessions.  After changing it, delete the lsp packages, install them
+;; again in a session started through this file, and drop the native-comp cache.
+(setenv "LSP_USE_PLISTS" "true")
+
 (dolist (parameter '((tool-bar-lines . 0)
                      (vertical-scroll-bars . nil)
                      (horizontal-scroll-bars . nil)

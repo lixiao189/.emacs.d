@@ -12,6 +12,13 @@
 ;; editable offline without ever attempting a download.  The `ty', pyright
 ;; family fallback is implemented with client priorities so only one Python
 ;; server is selected: ty, then basedpyright, then pyright, then pylsp.
+;;
+;; The tuning recommended by the upstream performance page is spread over
+;; three files: native JSON comes from the Emacs build, `early-init.el' sets
+;; LSP_USE_PLISTS and `read-process-output-max', `init-core.el' owns the
+;; steady-state GC threshold, and this file turns off IO logging, file
+;; watchers and the idle features that would otherwise query the server after
+;; every edit.  `lsp-doctor' validates the result in a live buffer.
 
 ;;; Code:
 
@@ -52,6 +59,10 @@
 (defvar lsp-warn-no-matched-clients)
 (defvar lsp-keep-workspace-alive)
 (defvar lsp-enable-file-watchers)
+(defvar lsp-log-io)
+(defvar lsp-enable-links)
+(defvar lsp-enable-text-document-color)
+(defvar lsp-enable-dap-auto-configure)
 (defvar lsp-signature-auto-activate)
 (defvar lsp-enable-symbol-highlighting)
 (defvar lsp-headerline-breadcrumb-enable)
@@ -173,10 +184,14 @@ client so `ty' is selected ahead of pyright and pylsp."
         lsp-format-buffer-on-save nil
         lsp-fix-all-on-save nil
         lsp-enable-suggest-server-download nil ; never auto-install servers
+        lsp-log-io nil                      ; keep IO logging off for good
         lsp-auto-guess-root t               ; no interactive project-root prompt
         lsp-warn-no-matched-clients nil     ; stay quiet and editable with no server
         lsp-keep-workspace-alive nil        ; stop the server with its last buffer
         lsp-enable-file-watchers nil        ; avoid large repository watch prompts
+        lsp-enable-links nil                ; no documentLink request per idle
+        lsp-enable-text-document-color nil  ; no documentColor per buffer change
+        lsp-enable-dap-auto-configure nil   ; nothing here debugs through dap-mode
         lsp-signature-auto-activate nil     ; keep signature help on demand
         lsp-enable-symbol-highlighting nil
         lsp-headerline-breadcrumb-enable nil
