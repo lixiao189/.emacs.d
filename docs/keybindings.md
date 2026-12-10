@@ -105,6 +105,17 @@ LSP 补全缓冲区输入一个字符并停顿 10 ms 后即可查询。服务端
 
 在 `TAB` 绑定到 `indent-for-tab-command` 的模式中，弹窗之外先缩进当前行，已经缩进到位时再触发补全（`tab-always-indent` 为 `complete`）。在 yasnippet 片段占位符内，`TAB` 跳到下一个字段。LSP 片段（snippet）由 yasnippet 展开，占位符沿用同一套 `TAB` 行为。
 
+## 代码折叠
+
+支持折叠的 Tree-sitter 缓冲区自动启用 `hs-minor-mode`。在图形窗口中，点击代码块起始行左侧的箭头可以折叠或展开。终端中打开的缓冲区在行尾显示折叠标记，左侧边距用于 Git 差异标记。折叠后的省略号也可点击展开。用键盘操作单个块时，把光标放在块的起始行。
+
+| macOS GUI | Emacs 通用键 | 操作 |
+| --- | --- | --- |
+| `Option+Cmd+[` | `C-c @ C-d` | 折叠当前块 |
+| `Option+Cmd+]` | `C-c @ C-s` | 展开当前块 |
+| `Cmd+K Cmd+0` | `C-c @ C-t` | 折叠缓冲区的顶层块 |
+| `Cmd+K Cmd+J` | `C-c @ C-a` | 展开缓冲区中的全部折叠 |
+
 ## 鼠标
 
 按住 `Cmd` 点击标识符即可跳转。按下与拖拽事件被忽略，因此不会拖出选区或报未定义绑定。点击处没有标识符时提示 `No identifier at the click`；未连接 LSP 时由 `xref` 的可用后端处理。
@@ -125,6 +136,7 @@ LSP 补全缓冲区输入一个字符并停顿 10 ms 后即可查询。服务端
 | `Cmd+K Cmd+F` | 有选区时尝试 LSP Mode 范围格式化，失败或未连接时缩进选区。无选区时走整缓冲区格式化 |
 | `Cmd+K Cmd+C` | 注释当前行或选区 |
 | `Cmd+K Cmd+U` | 取消注释当前行或选区 |
+| `Cmd+K Cmd+0` / `Cmd+K Cmd+J` | 折叠顶层块 / 展开全部折叠，仅在 `hs-minor-mode` 中可用 |
 
 ## LSP、诊断与格式化
 

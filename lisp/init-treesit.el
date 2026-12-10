@@ -3,6 +3,8 @@
 (require 'treesit)
 
 (declare-function markdown-ts-mode "markdown-ts-mode")
+(defvar hs-find-block-beginning-function)
+(defvar hs-indicator-type)
 
 ;; Level 3 balances detail and fontification cost.  Set it to 4 for more detail.
 (setopt treesit-font-lock-level 3
@@ -53,7 +55,19 @@
   "Select Rust mode according to grammar availability."
   (if (treesit-language-available-p 'rust) (rust-ts-mode) (my/treesit-rust-fallback)))
 
+(defun my/treesit-enable-folding ()
+  "Enable Hideshow in modes that set up Tree-sitter block navigation."
+  (when (and (local-variable-p 'hs-find-block-beginning-function)
+             (eq hs-find-block-beginning-function #'treesit-hs-find-block-beginning)
+             comment-start comment-end)
+    ;; Terminal diff-hl markers already use the left margin.
+    (unless (display-graphic-p)
+      (setq-local hs-indicator-type nil))
+    (hs-minor-mode 1)))
+
 (when (treesit-available-p)
+  (add-hook 'after-change-major-mode-hook #'my/treesit-enable-folding)
+
   ;; Markdown is experimental in Emacs 31 and absent from the Custom choices.
   (let* ((type (get 'treesit-enabled-modes 'custom-type))
          (choices (assq 'set (cdr type)))

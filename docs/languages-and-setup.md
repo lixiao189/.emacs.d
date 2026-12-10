@@ -54,6 +54,10 @@ LSP Mode 把语言服务器诊断交给 Flymake。图形窗口在右 fringe 显�
 - Cape 提供文件、当前缓冲区的单词和语言关键字。缓冲区超过 102,400 个字符时，单词补全扫描光标前后各约 20,480 个字符，有待处理的按键时跳过扫描。用 `M-x cape-dabbrev` 可显式扫描全缓冲区。
 - Company 缓冲区局部启用 `completion-ignore-case`。安装 Orderless 时，LSP 候选可用文字、前缀、首字母和 flex 匹配，例如用 `wid` 匹配 `Widget`。完整按键见[快捷键参考](keybindings.md#代码补全)。
 
+### 代码折叠
+
+C、C++、Python、Go、Rust、Bash、JSON、YAML 和 TOML 的 Tree-sitter 模式会自动启用 Emacs 31 内置的 Hideshow。可折叠的范围由各模式的语法节点定义，例如函数体、嵌套代码块和多行数据结构。只需安装相应的语法库。回退到传统主模式时不会自动启用 Hideshow。折叠仅影响当前缓冲区的显示，按键见[代码折叠](keybindings.md#代码折叠)。
+
 ### Git 差异标记
 
 本地 Git 文件的 `diff-hl` 使用 Emacs 31 的异步差异进程。编辑时差异标记在空闲后刷新，图形窗口使用左 fringe，终端使用 margin。

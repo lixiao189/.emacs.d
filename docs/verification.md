@@ -158,6 +158,7 @@ NS 压力测试使用 0 ms mock、10 ms 自动补全延迟和 C++ Tree-sitter �
 
 - 在 `vterm-mode` 中确认裸 `<escape>` 透传到终端，行号、`hl-line` 和 `show-paren` 已关闭。
 - 移除或模拟缺失语法库，确认 `go-ts-mode` / `rust-ts-mode` / Markdown 的回退模式。
+- 在图形窗口打开含多个多行函数的 C++ 或 Python 文件。确认函数起始行左侧有箭头，点击一次折叠，再点击一次展开。修改函数起始行后，确认 Git 差异标记和折叠箭头可同时显示。用 `Option+Cmd+[` 和 `Option+Cmd+]` 复测单块折叠与展开，再用 `Cmd+K Cmd+0` 折叠顶层块、用 `Cmd+K Cmd+J` 展开全部。在终端打开同一个文件，确认折叠标记显示在行尾，并复测 `C-c @` 下的折叠按键。
 - 在 C++ 缓冲区用 `c++-ts-mode` 连上真实 `clangd`，在 `int main() {|}` 的 `{` 后按 RET。结果须为三行，依次是 `int main() {`、两个空格和 `}`。光标停在第 2 行，`(current-column)` 返回 2。另用 `M-: lsp-enable-on-type-formatting` 核对结果为 `nil`。
 - 在 C++ 缓冲区等待自动弹窗后用 `TAB` 与 `RET` 分别接受候选；用 `↓`/`↑`/`C-n`/`C-p` 切换并确认到达末尾后回到开头；`M-h` 打开选中候选的文档；`Escape` 关闭弹窗；`M-TAB`/`C-M-i`/`M-<escape>` 手动触发。确认首个候选默认选中，且输入新字符时不会把选中候选写入缓冲区。
 - 在服务器提供 `Widget` 时，输入小写 `wid` 应能匹配。用 `M-: (list (local-variable-p 'completion-ignore-case) completion-ignore-case)` 核对当前缓冲区的局部设置，期望为 `(t t)`。Orderless 默认还会对全小写输入应用智能大小写。

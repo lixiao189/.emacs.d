@@ -15,7 +15,7 @@
 | `lisp/init-minibuffer.el` | Vertico、Orderless、Marginalia、Nerd Icons、Consult 和 Embark |
 | `lisp/init-buffer-completion.el` | Company、Cape、Yasnippet 与 LSP CAPF 接线 |
 | `lisp/init-tools.el` | Vterm、Treemacs、Diff-hl、Magit 和 Project |
-| `lisp/init-treesit.el` | Tree-sitter 语法安装、状态、主模式选择和回退 |
+| `lisp/init-treesit.el` | Tree-sitter 语法安装、状态、主模式选择、回退和代码折叠 |
 | `lisp/init-dev.el` | 语言服务器、诊断、格式化和语言专用命令 |
 | `lisp/init-lsp.el` | LSP Mode 的按需启动、服务器选择和键位 |
 | `docs/keybindings.md` | 配置新增或覆盖的快捷键与鼠标绑定参考 |
@@ -40,6 +40,7 @@
 | `Cmd+F` / `Cmd+Shift+F` | 搜索当前缓冲区 / 项目 ripgrep 搜索 |
 | `Cmd+S` / `Cmd+Z` / `Cmd+/` | 保存 / 撤销 / 切换当前行或选区的注释 |
 | `Cmd+J` / `Cmd+B` | 切换终端 / 切换文件树 |
+| `Option+Cmd+[` / `Option+Cmd+]` | 在支持的 Tree-sitter 模式中折叠 / 展开当前代码块 |
 | `Cmd+W` | 优先关闭分屏，单编辑区时关闭当前标签 |
 
 其余键位（编辑、行操作、`Cmd+K` 前缀、LSP、诊断、`C-c` / `C-x` 前缀）见 [`docs/keybindings.md`](docs/keybindings.md)。用 `C-x d` 打开目录，常见操作见 [Dired 文件管理](docs/keybindings.md#dired-文件管理)。

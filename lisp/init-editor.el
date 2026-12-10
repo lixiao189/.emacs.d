@@ -541,6 +541,17 @@ A positive ARG moves the lines down and a negative ARG moves them up."
 
 ;;; Packages
 
+(use-package hideshow
+  :ensure nil
+  :bind (:map hs-minor-mode-map
+              ("M-s-[" . hs-hide-block)
+              ("M-s-]" . hs-show-block)
+              ("s-k s-0" . hs-hide-all)
+              ("s-k s-j" . hs-show-all))
+  :custom
+  (hs-show-indicators t)
+  (hs-indicator-type 'margin))
+
 (use-package which-key
   :ensure nil
   :hook (after-init . which-key-mode)
