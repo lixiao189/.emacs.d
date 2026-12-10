@@ -6,15 +6,90 @@
 (defvar my--gc-idle-timer nil)
 (defvar my--minibuffer-gc-thresholds nil)
 
+;; Idle collection follows the adaptive idea of the Garbage Collector Magic
+;; Hack: wait a multiple of the last measured collection instead of a fixed
+;; delay, so a cheap collection is followed by a prompt one and an expensive
+;; collection is not repeated too often.  The package itself is not needed.
+;; A collection cannot be interrupted once it starts, so the pause always
+;; equals the time this configuration measured, which is what makes the
+;; measurement usable as the next delay.
+;;
+;; While idle, the share of CPU spent collecting is duration / delay, that is
+;; 1 / `my/gc-idle-delay-factor' whenever the factor decides the delay.  The
+;; factor is therefore the inverse of an idle CPU budget, and the lower bound
+;; matches the fixed delay this configuration used before the measurement was
+;; adaptive, so a cheap collection is never scheduled more often than before.
+
+(defcustom my/gc-idle-delay-factor 100
+  "Multiple of the last collection time to wait before the next idle one.
+The factor is also the inverse of the share of idle CPU spent collecting."
+  :type 'number
+  :group 'alloc)
+
+(defcustom my/gc-idle-delay-min 15.0
+  "Shortest wait, in seconds, between an idle garbage collection and the next.
+A collection cheaper than `my/gc-idle-delay-min' divided by
+`my/gc-idle-delay-factor' is scheduled at this interval, which keeps idle
+collection from getting more frequent than the fixed delay it replaced."
+  :type 'number
+  :group 'alloc)
+
+(defcustom my/gc-idle-delay-max 60.0
+  "Longest wait, in seconds, between an idle garbage collection and the next."
+  :type 'number
+  :group 'alloc)
+
+(defvar my--gc-last-duration 0.05
+  "Seconds the last garbage collection took.")
+
+(defun my/gc-idle-delay ()
+  "Return the idle seconds to wait before the next garbage collection."
+  (min my/gc-idle-delay-max
+       (max my/gc-idle-delay-min
+            (* my/gc-idle-delay-factor my--gc-last-duration))))
+
 (defun my/collect-garbage ()
-  "Collect garbage outside active minibuffer sessions."
+  "Collect garbage outside active minibuffer sessions and time it.
+The measured duration drives `my/gc-idle-delay'."
   (unless (active-minibuffer-window)
-    (garbage-collect)))
+    (let ((start (current-time)))
+      (garbage-collect)
+      (setq my--gc-last-duration (float-time (time-since start))))))
 
 (defun my/collect-garbage-on-focus-loss ()
   "Collect garbage when no frame has focus."
   (unless (seq-some #'frame-focus-state (frame-list))
     (my/collect-garbage)))
+
+(defun my/schedule-gc-idle-timer ()
+  "Collect garbage now, then re-arm the idle timer with the new delay.
+Re-arming from inside the callback keeps a single timer object, so no
+allocation happens per command as it would with `post-command-hook'."
+  (my/collect-garbage)
+  (my/arm-gc-idle-timer t))
+
+(defun my/arm-gc-idle-timer (&optional from-idle)
+  "Arm idle garbage collection, reusing `my--gc-idle-timer' when it exists.
+FROM-IDLE is non-nil when re-arming from the idle callback itself.  The
+timer then waits for the next idle period, which is what
+`timer-activate-when-idle' documents for that case: with DONT-WAIT
+non-nil a timer fires right away when Emacs has already been idle for
+longer than the delay, so re-arming from the callback would collect in
+a loop for as long as the session stays idle.
+
+A timer that already fired or was cancelled is re-armed instead of being
+ignored, so reloading the configuration cannot stop idle collection.  An
+already armed timer is left alone: `timer-activate-when-idle' signals on
+a timer that is still in `timer-idle-list'."
+  (cond
+   ((not (timerp my--gc-idle-timer))
+    (setq my--gc-idle-timer
+          (run-with-idle-timer (my/gc-idle-delay) nil #'my/schedule-gc-idle-timer)))
+   ((memq my--gc-idle-timer timer-idle-list))
+   (t
+    (timer-set-idle-time my--gc-idle-timer (my/gc-idle-delay) nil)
+    (timer-activate-when-idle my--gc-idle-timer (not from-idle))))
+  my--gc-idle-timer)
 
 (defun my/raise-minibuffer-gc-threshold ()
   "Suspend automatic garbage collection in the minibuffer."
@@ -31,8 +106,10 @@
   (setq gc-cons-threshold (* 96 1024 1024)
         gc-cons-percentage 0.1)
   (add-function :after after-focus-change-function #'my/collect-garbage-on-focus-loss)
-  (unless (timerp my--gc-idle-timer)
-    (setq my--gc-idle-timer (run-with-idle-timer 15 t #'my/collect-garbage)))
+  ;; `run-with-idle-timer' only repeats once per idle period, so it cannot
+  ;; follow a delay that changes after every collection.  The callback
+  ;; reschedules the same one-shot timer instead.
+  (my/arm-gc-idle-timer)
   (add-hook 'minibuffer-setup-hook #'my/raise-minibuffer-gc-threshold)
   (add-hook 'minibuffer-exit-hook #'my/restore-minibuffer-gc-threshold))
 

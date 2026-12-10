@@ -96,12 +96,15 @@ cp -R lisp "$empty_dir/"
 ```sh
 emacs -Q --batch -l tests/lsp-company-test.el -f ert-run-tests-batch-and-exit
 emacs -Q --batch -l tests/completion-fallback-test.el -f ert-run-tests-batch-and-exit
+emacs -Q --batch -l tests/gc-idle-test.el -f ert-run-tests-batch-and-exit
 emacs -Q --batch -l tests/diff-hl-test.el -f ert-run-tests-batch-and-exit
 ```
 
 LSP 测试进程不会加载 `early-init.el`，因此在加载包之前自行设置 `LSP_USE_PLISTS`，与 lsp 包的编译方式保持一致。若该用例报告 plist 相关的失败，先按[语言支持](languages-and-setup.md#多语言支持)中的步骤重装 lsp 包，而不是放宽断言。
 
 `diff-hl-test` 核对慢差异进程返回前可继续处理另一缓冲区的编辑、两个文件的标记分别落在正确行，以及取消进程后排队的刷新继续执行。
+
+`gc-idle-test` 核对自适应空闲回收：延迟等于因子乘上次实测耗时并受上下界夹取、`my/collect-garbage` 记录耗时且在 minibuffer 活跃时既不回收也不覆盖测量值、回调重排同一个计时器对象并保留在 `timer-idle-list`、从回调重排时等待下一段空闲（`timer--triggered` 为 `t`，不等待则空闲时会反复全量回收）、非空闲时重排立即生效、重复 `my/arm-gc-idle-timer` 不会报错且能复活已触发或已取消的计时器（`my/reload-init` 依赖这一点），以及没有 `post-command-hook` 条目。批处理会话从不空闲（`current-idle-time` 返回 `nil`），因此用例直接调用回调并用 `timer-event-handler` 的方式驱动计时器，不等待真实空闲。
 
 ## 需人工执行（交互式，agent 无法自动化）
 

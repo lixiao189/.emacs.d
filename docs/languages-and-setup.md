@@ -41,7 +41,7 @@ LSP Mode 按需启动。自动连接挂在上述语言的源码模式，只处�
 
 LSP Mode 首次加载时根据可执行文件搜索路径决定 `lsp-pyright` 使用 basedpyright 还是 pyright。需要让多个项目共用 basedpyright 时，将它安装在 Emacs 启动时可见的路径中。
 
-LSP Mode 按[上游性能指南](https://emacs-lsp.github.io/lsp-mode/page/performance/)调优：JSON 反序列化为 plist（`early-init.el` 设置 `LSP_USE_PLISTS`），进程单次读取上限 4 MB，稳态 GC 阈值由 `init-core.el` 管理，`lsp-idle-delay` 为 0.5 秒。服务端文件监听、IO 日志、文档链接、文档颜色与 DAP 自动配置均关闭，因此空闲与每次改动都不会额外查询服务器。`lsp-protocol` 在字节编译时读取 `LSP_USE_PLISTS`，lsp 相关包必须由经过 `early-init.el` 的会话安装和编译；需要改动该变量时，删除 `elpa/lsp-mode-*` 后重新安装，再清空 `eln-cache` 与 `var/eln-cache`。连接服务器后用 `M-x lsp-doctor` 核对结果。
+LSP Mode 按[上游性能指南](https://emacs-lsp.github.io/lsp-mode/page/performance/)调优：JSON 反序列化为 plist（`early-init.el` 设置 `LSP_USE_PLISTS`），进程单次读取上限 4 MB，稳态 GC 阈值由 `init-core.el` 管理（96 MiB，`gc-cons-percentage` 0.1），空闲回收按上次实测的回收耗时自适应：默认等上次回收耗时的 100 倍，并夹在 15–60 秒之间，因此空闲时收集占用的 CPU 不超过 1%，且堆越大自动等得越久；`lsp-idle-delay` 为 0.5 秒。服务端文件监听、IO 日志、文档链接、文档颜色与 DAP 自动配置均关闭，因此空闲与每次改动都不会额外查询服务器。`lsp-protocol` 在字节编译时读取 `LSP_USE_PLISTS`，lsp 相关包必须由经过 `early-init.el` 的会话安装和编译；需要改动该变量时，删除 `elpa/lsp-mode-*` 后重新安装，再清空 `eln-cache` 与 `var/eln-cache`。连接服务器后用 `M-x lsp-doctor` 核对结果。
 
 ### 语法诊断
 
