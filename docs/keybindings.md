@@ -1,8 +1,8 @@
 # 快捷键参考
 
-本页对应 `lisp/init-editor.el`、`lisp/init-ui.el`、`lisp/init-minibuffer.el`、`lisp/init-buffer-completion.el`、`lisp/init-tools.el`、`lisp/init-dev.el` 和 `lisp/init-lsp.el` 中的实际绑定。
+本页对应 `lisp/` 与 `early-init.el` 中的实际绑定。
 
-`Cmd` 在 macOS GUI 中映射为 Emacs 的 `s-`，`Option` 映射为 `M-`，`Ctrl` 仍是 `C-`。大写字母表示同时按下 Shift。`Cmd+K` 是独立前缀，按下后再接一个 `Cmd` 组合键。插件绑定要求相关包已安装，模式专用键只在对应模式生效；缺包时 `init-editor.el` 的绑定退回内置命令（`isearch`、`imenu`、`project-find-regexp`、`indent-region` 等）。Which-Key 会为 `s-k`、`C-c c`、`C-c g`、`C-c t`、`C-c o` 和 `C-x p` 显示分组名。
+`Cmd` 在 macOS GUI 中映射为 Emacs 的 `s-`，`Option` 映射为 `M-`，`Ctrl` 仍是 `C-`。大写字母表示同时按下 Shift。`Cmd+K` 是独立前缀，按下后再接一个 `Cmd` 组合键。插件绑定要求相关包已安装，模式专用键只在对应模式生效；缺包时退回内置命令（`isearch`、`imenu`、`project-find-regexp`、`indent-region` 等），见文末[缺包回退](#缺包回退)。Which-Key 会为 `s-k`、`C-c c`、`C-c g`、`C-c t`、`C-c o` 和 `C-x p` 显示分组名。
 
 ## 文件、窗口与标签页
 
@@ -25,13 +25,9 @@
 | `Cmd+B`、`Cmd+Shift+E` | 切换 Treemacs、选中 Treemacs 窗口 |
 | `Cmd+J`、`Ctrl+反引号`、`C-c t t` | 切换项目 Vterm |
 
-Centaur Tabs 在编辑分屏顶部显示已打开的文件和 `Cmd+N` 创建的 `untitled` 缓冲区，并用 Nerd Icons 显示文件类型。点击标签可切换，点击关闭按钮可关闭缓冲区。未保存的内容会在关闭缓冲区时询问确认。
+Centaur Tabs 在编辑分屏顶部显示已打开的文件和 `Cmd+N` 创建的 `untitled` 缓冲区，用 Nerd Icons 显示文件类型；未保存的内容在关闭缓冲区时会询问确认。`Cmd+W` 关闭分屏时保留其中的缓冲区和改动；只剩主编辑区时，如果当前缓冲区同时显示在其他 frame，则切走当前视图而不关闭缓冲区。关闭布局后仍可用 `C-x b` 找回缓冲区。用 `Cmd+W` 关闭最后一个独立的 macOS 窗口时，Emacs 隐藏并保留会话，从 Dock 点击图标可回来；退出 Emacs 用 `Cmd+Q`。
 
-`Cmd+W` 关闭分屏时会保留其中的缓冲区和未保存的改动。只剩主编辑区时，如果当前是 `untitled`，上一个文件是 `main.cpp`，关闭 `untitled` 后会回到 `main.cpp`。如果当前缓冲区同时显示在其他 frame，`Cmd+W` 会切走当前视图，保留另一处的编辑。
-
-关闭布局后，仍可用 `C-x b` 找回缓冲区。用 `Cmd+W` 关闭最后一个独立的 macOS 窗口时，Emacs 隐藏并保留会话，从 Dock 点击图标可回来。退出 Emacs 用 `Cmd+Q`。
-
-从 Finder、`open -a` 或拖放送来的文件在原 frame 内打开：`init-core.el` 把 `ns-pop-up-frames` 设为 `nil`，因此文件替换当前选中窗口的缓冲区，不新建 frame（默认值 `fresh` 只在某个窗口可见 `*scratch*` 时才复用 frame，Dashboard 启动后该条件不成立）。如果该文件已经显示在某个窗口，则直接选中并抬升那个 frame，不会重复打开。
+从 Finder、`open -a` 或拖放送来的文件在原 frame 内打开：`ns-pop-up-frames` 为 `nil`，文件替换当前选中窗口的缓冲区；默认值 `fresh` 只在某个窗口可见 `*scratch*` 时才复用 frame，Dashboard 启动后该条件不成立。文件已显示在某个窗口时直接选中并抬升那个 frame。
 
 ## Dired 文件管理
 
@@ -100,13 +96,11 @@ Centaur Tabs 在编辑分屏顶部显示已打开的文件和 `Cmd+N` 创建的 
 | `Option+DEL` | 删除光标前一个单词（`M-DEL`，文件路径中紧跟 `/` 时回退一级目录） |
 | `Escape` | 中止 minibuffer |
 
-删除键按字符处理，不会清空整段输入：单一单词的命令名（如 `M-x vterm`）按一次 `DEL` 只少一个字符。整词删除保留给 `Option+DEL`。
+删除键按字符处理，不会清空整段输入：单一单词的命令名（如 `M-x vterm`）按一次 `DEL` 只少一个字符，整词删除保留给 `Option+DEL`。
 
 ## 代码补全
 
-LSP 补全缓冲区输入一个字符并停顿 10 ms 后即可查询。服务端触发串可跳过字符阈值。服务器回复较慢时，可继续输入以打断候选查询。普通缓冲区使用 0.25 秒和两个字符的阈值。
-
-候选窗口是 Company 的子 frame 浮窗，行为对齐 VS Code 的建议控件：第一个候选默认选中，输入时不会把选中候选直接写入缓冲区。
+LSP 补全缓冲区输入一个字符并停顿 10 ms 后查询，服务端触发串可跳过字符阈值；服务器回复较慢时可继续输入打断查询。普通缓冲区使用 0.25 秒和两个字符的阈值。候选窗口是 Company 的子 frame 浮窗，对齐 VS Code：第一个候选默认选中，输入时不把选中候选写入缓冲区。
 
 | 键 | 操作 |
 | --- | --- |
@@ -117,9 +111,7 @@ LSP 补全缓冲区输入一个字符并停顿 10 ms 后即可查询。服务端
 | `Option+H` | 在 `*company-documentation*` 中查看选中候选的文档 |
 | `Escape`、`C-g` | 关闭补全弹窗 |
 
-候选文档不随选择自动弹出，需要时用 `Option+H` 或 `Cmd+K Cmd+I` 查看。LSP 缓冲区同样可以随时用 `Cmd+K Cmd+I`（`eldoc-box-help-at-point`）或 `C-c c h` 查看光标处符号的文档。
-
-在 `TAB` 绑定到 `indent-for-tab-command` 的模式中，弹窗之外先缩进当前行，已经缩进到位时再触发补全（`tab-always-indent` 为 `complete`）。在 yasnippet 片段占位符内，`TAB` 跳到下一个字段。LSP 片段（snippet）由 yasnippet 展开，占位符沿用同一套 `TAB` 行为。
+候选文档不随选择自动弹出，用 `Option+H`（`*company-documentation*`）或 `Cmd+K Cmd+I`（`eldoc-box-help-at-point`）查看；LSP 缓冲区也可用 `C-c c h`。`TAB` 绑定到 `indent-for-tab-command` 的模式中，弹窗之外先缩进当前行，缩进到位后再触发补全（`tab-always-indent` 为 `complete`）；yasnippet 片段占位符（含 LSP snippet）中 `TAB` 跳到下一个字段。
 
 ## 代码折叠
 

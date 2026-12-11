@@ -6,31 +6,21 @@
 (defvar my--gc-idle-timer nil)
 (defvar my--minibuffer-gc-thresholds nil)
 
-;; Idle collection follows the adaptive idea of the Garbage Collector Magic
-;; Hack: wait a multiple of the last measured collection instead of a fixed
-;; delay, so a cheap collection is followed by a prompt one and an expensive
-;; collection is not repeated too often.  The package itself is not needed.
-;; A collection cannot be interrupted once it starts, so the pause always
-;; equals the time this configuration measured, which is what makes the
-;; measurement usable as the next delay.
-;;
-;; While idle, the share of CPU spent collecting is duration / delay, that is
-;; 1 / `my/gc-idle-delay-factor' whenever the factor decides the delay.  The
-;; factor is therefore the inverse of an idle CPU budget, and the lower bound
-;; matches the fixed delay this configuration used before the measurement was
-;; adaptive, so a cheap collection is never scheduled more often than before.
+;; Adaptive idle collection (the Garbage Collector Magic Hack idea): wait a
+;; multiple of the last measured collection, so a cheap one stays frequent and
+;; an expensive one is not repeated too often.  A collection cannot be
+;; interrupted, so its pause is exactly the measured time, which is what makes
+;; that measurement usable as the next delay.  The factor is therefore the
+;; inverse of the idle CPU budget, and the lower bound keeps cheap collections
+;; no more frequent than the fixed delay this replaced.
 
 (defcustom my/gc-idle-delay-factor 100
-  "Multiple of the last collection time to wait before the next idle one.
-The factor is also the inverse of the share of idle CPU spent collecting."
+  "Multiple of the last collection time to wait before the next idle one."
   :type 'number
   :group 'alloc)
 
 (defcustom my/gc-idle-delay-min 15.0
-  "Shortest wait, in seconds, between an idle garbage collection and the next.
-A collection cheaper than `my/gc-idle-delay-min' divided by
-`my/gc-idle-delay-factor' is scheduled at this interval, which keeps idle
-collection from getting more frequent than the fixed delay it replaced."
+  "Shortest wait, in seconds, between an idle garbage collection and the next."
   :type 'number
   :group 'alloc)
 
@@ -49,8 +39,7 @@ collection from getting more frequent than the fixed delay it replaced."
             (* my/gc-idle-delay-factor my--gc-last-duration))))
 
 (defun my/collect-garbage ()
-  "Collect garbage outside active minibuffer sessions and time it.
-The measured duration drives `my/gc-idle-delay'."
+  "Collect garbage outside active minibuffer sessions and time it."
   (unless (active-minibuffer-window)
     (let ((start (current-time)))
       (garbage-collect)
@@ -62,25 +51,20 @@ The measured duration drives `my/gc-idle-delay'."
     (my/collect-garbage)))
 
 (defun my/schedule-gc-idle-timer ()
-  "Collect garbage now, then re-arm the idle timer with the new delay.
-Re-arming from inside the callback keeps a single timer object, so no
-allocation happens per command as it would with `post-command-hook'."
+  "Collect garbage now, then re-arm the idle timer with the new delay."
   (my/collect-garbage)
   (my/arm-gc-idle-timer t))
 
 (defun my/arm-gc-idle-timer (&optional from-idle)
   "Arm idle garbage collection, reusing `my--gc-idle-timer' when it exists.
-FROM-IDLE is non-nil when re-arming from the idle callback itself.  The
-timer then waits for the next idle period, which is what
-`timer-activate-when-idle' documents for that case: with DONT-WAIT
-non-nil a timer fires right away when Emacs has already been idle for
-longer than the delay, so re-arming from the callback would collect in
-a loop for as long as the session stays idle.
+FROM-IDLE is non-nil when re-arming from the idle callback itself, which then
+waits for the next idle period: with DONT-WAIT non-nil a timer fires right away
+when Emacs has already been idle longer than the delay, so re-arming from the
+callback would collect in a loop while the session stays idle.
 
-A timer that already fired or was cancelled is re-armed instead of being
-ignored, so reloading the configuration cannot stop idle collection.  An
-already armed timer is left alone: `timer-activate-when-idle' signals on
-a timer that is still in `timer-idle-list'."
+A timer that already fired or was cancelled is re-armed, so reloading the
+configuration cannot stop idle collection; an armed one is left alone because
+`timer-activate-when-idle' signals on a timer still in `timer-idle-list'."
   (cond
    ((not (timerp my--gc-idle-timer))
     (setq my--gc-idle-timer
@@ -106,8 +90,7 @@ a timer that is still in `timer-idle-list'."
   (setq gc-cons-threshold (* 96 1024 1024)
         gc-cons-percentage 0.1)
   (add-function :after after-focus-change-function #'my/collect-garbage-on-focus-loss)
-  ;; `run-with-idle-timer' only repeats once per idle period, so it cannot
-  ;; follow a delay that changes after every collection.  The callback
+  ;; `run-with-idle-timer' only repeats once per idle period, so the callback
   ;; reschedules the same one-shot timer instead.
   (my/arm-gc-idle-timer)
   (add-hook 'minibuffer-setup-hook #'my/raise-minibuffer-gc-threshold)
@@ -116,10 +99,9 @@ a timer that is still in `timer-idle-list'."
 (add-hook 'after-init-hook #'my/setup-startup-gc 90)
 
 ;; `ns-pop-up-frames' defaults to `fresh', which only reuses an existing frame
-;; when some window visibly shows `*scratch*'.  Dashboard takes the only window
-;; at startup, so every Finder request used to open a new frame.  nil makes
-;; `ns-find-file' run plain `find-file' in the selected window instead (a file
-;; already shown somewhere keeps its window, per the `bufwin1' branch).
+;; when a window visibly shows `*scratch*'.  Dashboard takes the only window at
+;; startup, so every Finder request used to open a new frame; nil makes
+;; `ns-find-file' run plain `find-file' in the selected window.
 (when (eq system-type 'darwin)
   (setq ns-command-modifier 'super
         ns-alternate-modifier 'meta

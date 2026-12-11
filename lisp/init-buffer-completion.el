@@ -2,18 +2,14 @@
 
 ;;; Commentary:
 
-;; Company renders the in-buffer popup and `company-capf' bridges the standard
-;; `completion-at-point-functions' chain.  LSP Mode keeps providing the native
-;; Capf, so `company-capf' is the only backend: no language-specific Company
-;; backend is installed and every candidate comes from the Capf list.
-;;
-;; The popup follows the VS Code suggestion widget: the first candidate is
-;; preselected, TAB and RET accept it, the arrow keys move through the list,
-;; Escape closes it, and the selected candidate is never inserted as you type.
-;; LSP buffers query after a 10 ms pause with a one-character prefix, ordinary
-;; buffers after 250 ms with two characters; a server trigger character skips
-;; the prefix threshold through the LSP `:company-prefix-length' property.
-;; Cape supplies file, keyword and current-buffer words as a local fallback.
+;; Company renders the popup and `company-capf' bridges the standard
+;; `completion-at-point-functions' chain, so every candidate comes from a Capf
+;; and no language-specific backend is installed.  The popup follows the VS
+;; Code widget: first candidate preselected, TAB/RET accept it, arrows cycle,
+;; Escape closes, and typing never accepts.  LSP buffers query after 10 ms with
+;; one character, other buffers after 250 ms with two; a server trigger skips
+;; the prefix threshold.  Cape supplies file, keyword and buffer words as the
+;; local fallback.
 
 ;;; Code:
 
@@ -39,27 +35,19 @@
 
 (defvar my/cape-dabbrev-full-scan-limit (* 100 1024)
   "Buffers larger than this many characters use a windowed dabbrev scan.
-`cape-dabbrev' scans the whole current buffer and keeps every
-matching expansion.  Its cost grows with both buffer size and the
-number of shared prefixes, so a large identifier-dense file can stall
-completion for seconds.  Short buffers keep the exact full-buffer
-scan; larger ones only look around point.  `buffer-size' and
-`point' are character counts.")
+`cape-dabbrev' keeps every matching expansion, so its cost grows with buffer
+size and shared prefixes; large identifier-dense files would stall completion.")
 
 (defvar my/cape-dabbrev-window (* 20 1024)
-  "Characters scanned on each side of point for windowed dabbrev.
-This keeps nearby candidates available in large buffers without an
-O(buffer) scan on every completion request.")
+  "Characters scanned on each side of point for windowed dabbrev.")
 
 (defun my/cape-dabbrev--scoped (capf)
   "Restrict CAPF's candidate scan to a window around point.
-The window is widened to whole words at both edges, so a symbol that
-straddles the boundary is scanned intact instead of offering a
-truncated candidate.  Only the completion-table query is narrowed; the
-field bounds and metadata are untouched, so Company still sees an
-ordinary Capf result.  A labeled `with-restriction' is required because
-`dabbrev--try-find' calls `widen' internally; a plain
-`save-restriction'/`narrow-to-region' would not bound the scan."
+The window is widened to whole words so a symbol straddling the boundary is
+scanned intact.  Only the completion-table query is narrowed, leaving field
+bounds and metadata untouched.  The restriction must be labeled because
+`dabbrev--try-find' calls `widen' internally, so `save-restriction' would not
+bound the scan."
   (let ((table (nth 2 capf)))
     (setf (nth 2 capf)
           (lambda (string pred action)
@@ -79,10 +67,9 @@ ordinary Capf result.  A labeled `with-restriction' is required because
 
 (defun my/cape-dabbrev ()
   "Complete words from this buffer when user input is not pending.
-Buffers larger than `my/cape-dabbrev-full-scan-limit' characters are
-scanned only `my/cape-dabbrev-window' characters around point to avoid
-an O(buffer) stall.  For an explicit full-buffer completion of a large
-file use its stock interactive command, `M-x cape-dabbrev'."
+Buffers above `my/cape-dabbrev-full-scan-limit' characters are scanned only
+`my/cape-dabbrev-window' characters around point; `M-x cape-dabbrev' still
+scans the whole buffer."
   (unless (input-pending-p)
     (let ((capf (cape-dabbrev)))
       (if (and capf (> (buffer-size) my/cape-dabbrev-full-scan-limit))
@@ -91,31 +78,26 @@ file use its stock interactive command, `M-x cape-dabbrev'."
 
 (defun my/lsp-company-capf ()
   "Return the native LSP Capf for Company.
-The completion table ends an interrupted query instead of letting
-another completion style look up the stale prefix, and marks the lookup
-as interruptible so Company runs it inside `while-no-input'.
+The table ends an interrupted query instead of letting another completion
+style look up the stale prefix, and marks the lookup interruptible.
 
-The result stays exclusive.  A non-exclusive Capf makes
-`completion--capf-wrapper' probe the table on every Company data lookup,
-which re-queries the server and invalidates the markers that LSP Mode's
-`:exit-function' edits with.  Where the server declines the position
-entirely, the Capf returns nil and the Cape fallbacks in
-`completion-at-point-functions' take over."
+The result stays exclusive: a non-exclusive Capf makes
+`completion--capf-wrapper' probe the table on every data lookup, which
+re-queries the server and invalidates the markers used by LSP Mode's
+`:exit-function'.  Where the server declines the position, the Capf returns
+nil and the Cape fallbacks take over."
   (pcase (lsp-completion-at-point)
     (`(,beg ,end ,table . ,properties)
      `(,beg ,end
        ,(lambda (string predicate action)
-          ;; `company--capf-wrapper' temporarily marks the buffer read-only
-          ;; while a Capf is queried.  A slow server reply is awaited inside
-          ;; that scope, so process filters and timers that write to the
-          ;; buffer would fail.  The LSP table never edits the buffer, so
+          ;; `company--capf-wrapper' marks the buffer read-only while a Capf
+          ;; is queried; a slow server reply is awaited inside that scope, so
           ;; writing stays allowed for its duration.
           (let ((buffer-read-only nil)
                 (inhibit-read-only t))
             (prog1 (funcall table string predicate action)
-              ;; LSP can return an empty result or its last result when input
-              ;; cancels a request. End the interrupted query before another
-              ;; completion style or Capf looks up the old prefix.
+              ;; An interrupted query can return an empty or stale result.
+              ;; End it before another style looks up the old prefix.
               (when (and throw-on-input (input-pending-p))
                 (throw throw-on-input t)))))
        :company-use-while-no-input t ,@properties))))
@@ -158,21 +140,14 @@ entirely, the Capf returns nil and the Cape fallbacks in
          (conf-mode . company-mode)
          (company-mode . my/completion-setup-ignore-case))
   :custom
-  ;; Every candidate comes from the Capf chain, never from a backend that
-  ;; parses the buffer on its own.
-  (company-backends '(company-capf))
-  ;; The childframe widget is the whole popup, exactly as in VS Code: a single
-  ;; candidate still gets a widget and nothing is previewed inline in the
-  ;; buffer.
+  (company-backends '(company-capf)) ; candidates come only from the Capf chain
   (company-frontends '(company-childframe-frontend))
   (company-idle-delay 0.25)
   (company-minimum-prefix-length 2)
-  ;; VS Code preselects the first candidate and keeps it selected, including
-  ;; when it is the only match.
+  ;; VS Code preselects the first candidate, including a unique match.
   (company-selection-default 0)
   (company-abort-on-unique-match nil)
-  ;; Typing never gets blocked by a required match; a non-matching character
-  ;; simply closes the popup, as in VS Code.
+  ;; Typing is never blocked by a required match.
   (company-require-match nil)
   (company-selection-wrap-around t)
   (company-tooltip-limit 12)
@@ -193,16 +168,11 @@ entirely, the Capf returns nil and the Cape fallbacks in
               ("M-TAB" . company-complete)
               ("<escape>" . company-abort))
   :config
-  ;; The childframe frontend lives in its own library.
   (require 'company-childframe)
-  ;; No border around the popup.  On some builds the child-frame border renders
-  ;; as a wider inset on the left, showing as a blank strip between the outline
-  ;; and the highlighted candidate; a zero width removes the outline and that
-  ;; inset together.  The tooltip background still separates the popup from the
-  ;; buffer.
+  ;; A zero width removes the outline: on some builds its left inset renders as
+  ;; a blank strip before the selected candidate.
   (setq company-childframe-border-width 0)
-  ;; `company-mode-map' already remaps `completion-at-point' and
-  ;; `complete-symbol' to Company, so this mirrors the old manual trigger.
+  ;; `company-mode-map' already remaps `completion-at-point' to Company.
   (keymap-set company-mode-map "M-<escape>" #'company-manual-begin))
 
 (use-package cape

@@ -13,9 +13,7 @@
   "Chinese fallback when Maple Mono NF CN is unavailable.")
 
 (defconst my/nerd-icon-font-family "Symbols Nerd Font Mono"
-  "Icon-only Nerd Font family that `nerd-icons' installs and uses.
-
-A dedicated icon font keeps icon ink inside a full em advance.")
+  "Icon-only Nerd Font family that `nerd-icons' installs and uses.")
 
 (defvar nerd-icons-font-family my/nerd-icon-font-family)
 
@@ -42,10 +40,8 @@ A dedicated icon font keeps icon ink inside a full em advance.")
 
 (defun my/apply-icon-fontset (frame family)
   "Render Nerd Font icon codepoints on FRAME with icon-only FAMILY.
-
-The mapping is prepended to the fontset of FRAME, so it outranks the
-:family recorded in icon face specifications.  Icon faces built before a
-graphical frame existed therefore stay unclipped as well."
+The mapping is prepended so it outranks the :family recorded in icon face
+specifications, including faces built before a graphical frame existed."
   (dolist (range my/nerd-icon-char-ranges)
     (set-fontset-font nil range (font-spec :family family) frame 'prepend)))
 
@@ -72,11 +68,9 @@ graphical frame existed therefore stay unclipped as well."
 
 (defun my/ensure-nerd-icon-font (&optional frame)
   "Install `Symbols Nerd Font Mono' on graphical FRAME when it is missing.
-
-The check runs only in an interactive graphical frame with `nerd-icons'
-installed.  This function loads the package only when the font is
-missing.  It attempts the download at most once per session and logs
-failures such as an offline network."
+Only an interactive graphical frame with `nerd-icons' installed qualifies, the
+download is attempted once per session, and failures such as an offline
+network are logged instead of signalled."
   (let ((frame (or frame (selected-frame))))
     (when (and (not noninteractive)
                (display-graphic-p frame)
@@ -189,12 +183,11 @@ failures such as an offline network."
   :init
   ;; Centaur Tabs owns the visible strip; keep the frame tab bar hidden while
   ;; leaving its window-configuration workspaces reachable through `C-x t'.
-  (setq tab-bar-show nil)
+  (setq tab-bar-show nil) ; Centaur Tabs draws the visible strip
   :bind ("s-T" . tab-undo))
 
 (declare-function dashboard-open "dashboard")
 (declare-function dashboard-resize-on-hook "dashboard")
-
 (defun my/setup-dashboard-startup ()
   "Open Dashboard on blank interactive startup and configure emacsclient."
   (when (locate-library "dashboard")
@@ -230,7 +223,7 @@ failures such as an offline network."
   :init
   (setq indent-bars-treesit-support t
         indent-bars-treesit-ignore-blank-lines-types '("module")
-        ;; The same buffer can be shown in both NS and TTY clients.
+        ;; One buffer may be shown by both NS and TTY clients.
         indent-bars-prefer-character (or (daemonp) (not (display-graphic-p)))
         indent-bars-no-descend-lists t
         indent-bars-width-frac 0.15

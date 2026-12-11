@@ -2,10 +2,10 @@
 
 ;;; Commentary:
 
-;; `init-core' maps the macOS Command key to `super' and the Option key
-;; to `meta', so the bindings here read as Cmd+X ("s-x") and Option+X
-;; ("M-x").  Search, navigation, and formatting entry points have
-;; built-in fallbacks.  The Avy binding is registered when Avy is available.
+;; `init-core' maps the macOS Command key to `super' and Option to `meta', so
+;; the bindings read as Cmd+X ("s-x") and Option+X ("M-x").  Search, navigation
+;; and formatting entry points fall back to built-in commands when a package is
+;; missing.
 
 ;;; Code:
 
@@ -516,9 +516,8 @@ A positive ARG moves the lines down and a negative ARG moves them up."
 (keymap-global-set "s-." #'my/code-action)
 (keymap-global-set "M-F" #'my/format-buffer)
 
-;; Mouse: definitions and references.  Ignoring the press and drag events
-;; keeps Cmd+click from reporting an undefined binding or dragging a
-;; selection before the click is complete.
+;; Mouse: definitions and references.  Ignoring press and drag keeps Cmd+click
+;; from reporting an undefined binding or dragging a selection.
 (keymap-global-set "s-<down-mouse-1>" #'ignore)
 (keymap-global-set "s-<drag-mouse-1>" #'ignore)
 (keymap-global-set "s-<mouse-1>" #'my/mouse-goto-definition)

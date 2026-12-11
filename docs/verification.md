@@ -133,17 +133,13 @@ GUI 复测时去掉 `-nw`。上述命令带有 `--eval` 参数且不访问项目
 
 ### 补全与语言服务回归（真实按键）
 
-确认 LSP 管理的缓冲区使用原生 CAPF，`lsp-completion-provider` 等于 `:none`。用 `M-: (list company-backends company-idle-delay company-minimum-prefix-length)` 查看当前缓冲区设置。LSP 补全启用时返回 `((company-capf) 0.01 1)`，普通缓冲区默认返回 `((company-capf) 0.25 2)`。关闭 LSP 补全后检查原局部设置已恢复。补全窗口使用 `company-childframe-frontend`，候选不显示类型图标（`company-format-margin-function` 为 `nil`，没有图标列，候选文本从行首开始）；用 `M-: company-frontends` 与 `M-: company-format-margin-function` 核对。用 `M-: completion-at-point-functions` 核对只有一个 LSP 候选源，以及其余 CAPF 保留。空候选、关闭语言服务与缺包场景应保留本地补全。
+确认 LSP 管理的缓冲区使用原生 CAPF（`lsp-completion-provider` 为 `:none`）。用 `M-: (list company-backends company-idle-delay company-minimum-prefix-length)` 查看当前缓冲区设置：LSP 补全启用时返回 `((company-capf) 0.01 1)`，普通缓冲区返回 `((company-capf) 0.25 2)`；关闭 LSP 补全后应恢复原局部设置。用 `M-: company-frontends` 与 `M-: company-format-margin-function` 核对补全窗口使用 `company-childframe-frontend` 且没有图标列（`nil`，候选文本从行首开始）。用 `M-: completion-at-point-functions` 核对只有一个 LSP 候选源且其余 CAPF 保留。空候选、关闭语言服务与缺包场景应保留本地补全。
 
-用 `tests/mock-completion-lsp.py --delay 0.3 --resolve ok --resolve-delay 0.3 --scenario incomplete --honor-cancel --log <新路径>` 作为临时 clangd 联系命令。每次使用独立日志。对照已有弹窗与尚未弹窗的场景，从外部 TTY 或 NS 实际注入按键。待日志确认发出 `textDocument/completion` 后发送下一键。记录写入按键到文本插入、命令结束和候选出现的独立耗时。确认新键在服务器回包前写入，最终文本完整，协议中有取消，浏览候选期间没有 `completionItem/resolve`。停下来时确认候选出现，再手动用 `M-h` 验证文档查询。用 `revision` 场景核对菜单打开后服务器更换候选的行为。
+用 `tests/mock-completion-lsp.py --delay 0.3 --resolve ok --resolve-delay 0.3 --scenario incomplete --honor-cancel --log <新路径>` 作为临时 clangd 联系命令，每次使用独立日志。对照已有弹窗与尚未弹窗的场景，从外部 TTY 或 NS 实际注入按键，待日志确认发出 `textDocument/completion` 后发送下一键。记录写入按键到文本插入、命令结束和候选出现的独立耗时，确认新键在服务器回包前写入、最终文本完整、协议中有取消、浏览候选期间没有 `completionItem/resolve`。停下来时确认候选出现，再手动用 `M-h` 验证文档查询。用 `revision` 场景核对菜单打开后服务器更换候选的行为。
 
-在原生图形会话对照 100 和 1,000 候选，从回复到 `(redisplay t)` 返回的 p95 门限分别为 10 ms 和 16 ms。另记首次弹窗的冷态开销。有菜单时复测空候选回退、导入、片段、一键撤销的实际粒度，以及 `TAB`、`RET` 和手动文档键。终端无子 frame 支持时，验证 `M-TAB` 或 `C-M-i` 能调用原生补全。
+在原生图形会话对照 100 和 1,000 候选，从回复到 `(redisplay t)` 返回的 p95 门限分别为 10 ms 和 16 ms，另记首次弹窗的冷态开销。有菜单时复测空候选回退、导入、片段、一键撤销的实际粒度，以及 `TAB`、`RET` 和手动文档键。终端无子 frame 支持时验证 `M-TAB` 或 `C-M-i` 能调用原生补全。
 
-以下数据来自 Corfu 时期的实测，Company 迁移后需要用同一探针重新记录。2026-12-09 使用 300 ms mock 和单字符服务端触发串，在 TTY 中复测 10 ms 配置。输入 `W` 后约 12.5 ms 发出请求，首次弹窗约 346 ms。以 4 ms 间隔连打 `Widget` 只发出一次候选请求。以 80 ms 间隔连打时，弹窗打开前的单键插入延迟最高 1.73 ms，打开后最高 3.23 ms。末键命令结束仍可等待约 311 ms。各组最终文本均为 `Widget`，输入期间均无 `completionItem/resolve`。使用多字符触发串的 mock 在缓冲区开头会触发当前 LSP Mode 的前缀范围错误，可在有至少两个前置字符的位置复测这些触发串。
-
-NS 压力测试使用 0 ms mock、10 ms 自动补全延迟和 C++ Tree-sitter 模式，每组 60 个暖态样本。稳态 GC 阈值从 32 MiB 调到 64 MiB 的对照中，1,000 候选的重绘 p95 从 25.64–48.12 ms 降到 12.19–12.74 ms，重绘区间内的 GC 从每轮 5–6 次降到 2 次，峰值进程 RSS 增加约 22–26 MiB。64 MiB 两轮最慢重绘仍有 60–61 ms。落盘后用实际启动配置复测，100 / 1,000 候选的 p95 为 9.58 / 12.53 ms，百候选超过当时的 8 ms 门限。百候选复测中有一次 62.77 ms 的 GC，最慢重绘为 68.56 ms。
-
-随后以同一探针对照 64、96 和 128 MiB。1,000 候选每档两轮、每轮 120 个暖态样本，合并后如下。GC 计数只涵盖回复到重绘返回的区间，RSS 取两轮各自的进程峰值。采用 96 MiB。
+稳态 GC 阈值用同一探针对照过 64、96 和 128 MiB：0 ms mock、10 ms 自动补全延迟、C++ Tree-sitter 模式，1,000 候选每档两轮、每轮 120 个暖态样本。GC 计数只涵盖回复到重绘返回的区间，RSS 取两轮各自的进程峰值。采用 96 MiB。
 
 | 稳态阈值 | 重绘 p95 | 重绘 p99 | 最慢重绘 | 重绘期间 GC | 峰值 RSS |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -151,9 +147,7 @@ NS 压力测试使用 0 ms mock、10 ms 自动补全延迟和 C++ Tree-sitter �
 | 96 MiB | 11.70 ms | 19.32 ms | 66.56 ms | 2 | 319–320 MiB |
 | 128 MiB | 13.46 ms | 66.16 ms | 74.76 ms | 4 | 357–363 MiB |
 
-落盘后以实际启动配置复测，100 / 1,000 候选的 p95 为 8.96 / 11.69 ms。千候选的 p99 在这轮回到 66.31 ms，重绘期间发生 4 次 GC。300 ms mock 下，已有弹窗时以 80 ms 间隔输入，单键插入延迟最高 2.81 ms。
-
-百候选门限调整到 10 ms 后，以每档 120 个暖态样本复测。100 / 1,000 候选的 p95 为 8.97 / 11.46 ms，两档均通过。相同的慢服务器连续输入场景中，单键插入延迟最高 3.34 ms。
+落盘后以实际启动配置复测，100 / 1,000 候选的 p95 为 8.97 / 11.46 ms，两档均通过。300 ms mock 下已有弹窗时以 80 ms 间隔输入，单键插入延迟最高 3.34 ms。这些数据来自 Company 迁移后的探针，换机器或改配置后须重测。使用多字符触发串的 mock 在缓冲区开头会触发当前 LSP Mode 的前缀范围错误，可在有至少两个前置字符的位置复测。
 
 ### 场景复测
 

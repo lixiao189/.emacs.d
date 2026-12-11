@@ -3,8 +3,7 @@
 (require 'use-package)
 
 ;; The language-server client, completion provider and Flymake wiring live in
-;; `init-lsp'.  This module keeps the editing, formatting and build entry
-;; points for C, C++, Python, Go and Rust.
+;; `init-lsp'; this module keeps the editing, formatting and build entry points.
 (require 'init-lsp)
 
 (declare-function consult-flymake "consult-flymake")
@@ -126,10 +125,8 @@ Use 2024 when no parent directory contains Cargo.toml."
 
 (defun my/c-ts-indent-setup (offset)
   "Apply OFFSET to the current C or C++ Tree-sitter buffer.
-
-Emacs 31 uses `c-ts-indent-offset'; `c-ts-mode-indent-offset' is only an
-obsolete alias.  `tab-width' follows the offset so that tabs, should they
-appear, stay one indent step wide."
+Emacs 31 uses `c-ts-indent-offset' (`c-ts-mode-indent-offset' is an obsolete
+alias); `tab-width' follows so tabs stay one indent step wide."
   (setq-local c-ts-indent-offset offset
               tab-width offset))
 

@@ -6,7 +6,7 @@
 
 - Homebrew tap `d12frosted/emacs-plus` 的 `emacs-plus@31`，目标版本 GNU Emacs 31.1，包含 `NATIVE_COMP`、`TREE_SITTER`、`MODULES` 和 `NS`。
 - GUI 正文和中文首选 `Maple Mono NF CN`，正文字号 14 pt。缺失时，正文依次回退到 macOS 自带的 `SF Mono`、`Menlo`，中文使用 `PingFang SC`。系统候选也缺失时，由 Emacs 使用默认字体。
-- Nerd Font 图标使用只含图标的 `Symbols Nerd Font Mono` 渲染。该字体缺失时，交互式图形会话会在 `nerd-icons` 已安装的前提下尝试下载到 `~/Library/Fonts`，详见下方“图标字体首次自动下载”。也可用 `brew install --cask font-symbols-only-nerd-font` 手动安装。图标字体提供 1 em 的步进宽度，避免图标被正文的窄字符格裁切。
+- Nerd Font 图标由只含图标的 `Symbols Nerd Font Mono` 渲染，步进宽度 1 em，避免图标被正文的窄字符格裁切。该字体缺失时，已安装 `nerd-icons` 的交互式图形会话会尝试下载到 `~/Library/Fonts`（详见常见问题），也可用 `brew install --cask font-symbols-only-nerd-font` 手动安装。
 - `rg` 用于 Consult 内容搜索，`fd` 用于 `consult-fd`，`git` 用于版本控制与拉取语法源码。安装语法库需要 C/C++ 工具链，macOS 可用 Xcode Command Line Tools。`cmake`、`libtool` 用于 Vterm 模块构建。
 - LSP 和格式化工具按语言安装。C/C++ 使用 `clangd`、`clang-format`，Python 使用 `pyright`（或 `basedpyright`）、`ruff`，Go 使用 `gopls`、`goimports` 和 Go 工具链提供的 `gofmt`，Rust 使用 `rust-analyzer`、`rustfmt` 和 Cargo，运行 Clippy 还需 `clippy` 组件。
 
@@ -37,11 +37,11 @@ brew install emacs-plus@31 ripgrep fd git cmake libtool
 
 表格里的 Apheleia 列是可用的格式化器；保存时自动执行默认关闭，见下文「保存自动格式化」。
 
-LSP Mode 按需启动。自动连接挂在上述语言的源码模式，只处理本地文件，缓冲区大小上限为 `2 × 1024 × 1024` 个字符。缺少对应可执行文件时仍可用本地补全和编辑。Python 会选取最近一个带可执行 `.venv/bin/python` 的父目录，并将该虚拟环境纳入当前缓冲区的可执行文件搜索路径。用 `M-x lsp` 手动连接。Project 还识别 `.project`，可通过 `C-x p p` 使用项目菜单。
+LSP Mode 按需启动，自动连接挂在上述语言的源码模式，只处理本地文件，缓冲区大小上限为 `2 × 1024 × 1024` 个字符。缺少对应可执行文件时仍可用本地补全和编辑。Python 会选取最近一个带可执行 `.venv/bin/python` 的父目录，并将该虚拟环境纳入当前缓冲区的可执行文件搜索路径。用 `M-x lsp` 手动连接。Project 还识别 `.project`，可通过 `C-x p p` 使用项目菜单。
 
-LSP Mode 首次加载时根据可执行文件搜索路径决定 `lsp-pyright` 使用 basedpyright 还是 pyright。需要让多个项目共用 basedpyright 时，将它安装在 Emacs 启动时可见的路径中。
+`lsp-pyright` 首次加载时根据可执行文件搜索路径决定使用 basedpyright 还是 pyright；要让多个项目共用 basedpyright，把它安装在 Emacs 启动时可见的路径中。
 
-LSP Mode 按[上游性能指南](https://emacs-lsp.github.io/lsp-mode/page/performance/)调优：JSON 反序列化为 plist（`early-init.el` 设置 `LSP_USE_PLISTS`），进程单次读取上限 4 MB，稳态 GC 阈值由 `init-core.el` 管理（96 MiB，`gc-cons-percentage` 0.1），空闲回收按上次实测的回收耗时自适应：默认等上次回收耗时的 100 倍，并夹在 15–60 秒之间，因此空闲时收集占用的 CPU 不超过 1%，且堆越大自动等得越久；`lsp-idle-delay` 为 0.5 秒。服务端文件监听、IO 日志、文档链接、文档颜色与 DAP 自动配置均关闭，因此空闲与每次改动都不会额外查询服务器。`lsp-protocol` 在字节编译时读取 `LSP_USE_PLISTS`，lsp 相关包必须由经过 `early-init.el` 的会话安装和编译；需要改动该变量时，删除 `elpa/lsp-mode-*` 后重新安装，再清空 `eln-cache` 与 `var/eln-cache`。连接服务器后用 `M-x lsp-doctor` 核对结果。
+LSP Mode 按[上游性能指南](https://emacs-lsp.github.io/lsp-mode/page/performance/)调优：进程单次读取上限 4 MB，`lsp-idle-delay` 为 0.5 秒，服务端文件监听、IO 日志、文档链接、文档颜色与 DAP 自动配置均关闭，因此空闲与每次改动都不会额外查询服务器。JSON 反序列化为 plist、稳态 GC 阈值与空闲回收的细节见[配置架构](architecture.md#垃圾回收)。连接服务器后用 `M-x lsp-doctor` 核对结果；`LSP_USE_PLISTS` 的约束见[语言服务与格式化](architecture.md#语言服务与格式化)。
 
 ### 语法诊断
 
@@ -49,9 +49,9 @@ LSP Mode 把语言服务器诊断交给 Flymake。图形窗口在右 fringe 显�
 
 ### 补全
 
-- `prog-mode`、`shell-mode`、`eshell-mode` 和 `conf-mode` 使用 Company，候选窗口是子 frame 浮窗，样式对齐 VS Code 的建议控件。LSP 补全缓冲区在停顿 10 ms、前缀达到一个字符后查询，服务器触发串可跳过字符阈值。候选请求等待可被后续输入打断，等待期间仍可继续输入。普通缓冲区使用 0.25 秒和两个字符的阈值。子 frame 不可用时用 `Option+Esc` 或 `Ctrl+Option+I` 手动调用补全。 [VS Code 快速建议默认值](https://code.visualstudio.com/docs/editing/intellisense#_settings)
-- 首个候选默认选中，`TAB` 或 `RET` 确认，`↓`、`↑`、`C-n`、`C-p` 循环切换，`Escape` 关闭。候选文档不自动弹出，用 `Option+H` 查看选中候选的文档，`Cmd+K Cmd+I` 查看光标处符号的文档。候选左侧的图标来自 `nerd-icons`。LSP 片段由 Yasnippet 展开，占位符用 `TAB` 跳转。服务器延迟提供的附加编辑可能在确认后异步应用，撤销粒度由 LSP Mode 管理。
-- Cape 提供文件、当前缓冲区的单词和语言关键字。缓冲区超过 102,400 个字符时，单词补全扫描光标前后各约 20,480 个字符，有待处理的按键时跳过扫描。用 `M-x cape-dabbrev` 可显式扫描全缓冲区。
+- `prog-mode`、`shell-mode`、`eshell-mode` 和 `conf-mode` 使用 Company，候选窗口是子 frame 浮窗，样式对齐 VS Code 的建议控件（[VS Code 快速建议默认值](https://code.visualstudio.com/docs/editing/intellisense#_settings)）。LSP 补全缓冲区在停顿 10 ms、前缀达到一个字符后查询，触发串可跳过字符阈值，等待期间仍可继续输入；普通缓冲区用 0.25 秒和两个字符。子 frame 不可用时用 `Option+Esc` 或 `Ctrl+Option+I` 手动调用补全。
+- 首个候选默认选中，`TAB` 或 `RET` 确认，`↓`、`↑`、`C-n`、`C-p` 循环切换，`Escape` 关闭。候选文档不自动弹出：`Option+H` 看选中候选的文档，`Cmd+K Cmd+I` 看光标处符号。候选图标来自 `nerd-icons`。LSP 片段由 Yasnippet 展开，占位符用 `TAB` 跳转；服务器延迟提供的附加编辑可能在确认后异步应用。
+- Cape 提供文件、当前缓冲区的单词和语言关键字。缓冲区超过 102,400 个字符时，单词补全只扫描光标前后各约 20,480 个字符，有待处理的按键时跳过扫描；`M-x cape-dabbrev` 可显式扫描全缓冲区。
 - Company 缓冲区局部启用 `completion-ignore-case`。安装 Orderless 时，LSP 候选可用文字、前缀、首字母和 flex 匹配，例如用 `wid` 匹配 `Widget`。完整按键见[快捷键参考](keybindings.md#代码补全)。
 
 ### 代码折叠
@@ -64,9 +64,9 @@ C、C++、Python、Go、Rust、Bash、JSON、YAML 和 TOML 的 Tree-sitter 模�
 
 ### 保存自动格式化
 
-保存时自动格式化**默认关闭**。需要时用 `C-c t f` 在当前缓冲区开启 `apheleia-mode`，或用 `Option+Shift+F`、`Cmd+K Cmd+F`、`C-c c F` 手动格式化。Go 源码缓冲区开启 `apheleia-mode` 后，缓冲区局部的 `before-save-hook` 会在访问本地文件且未缩窄时调用可用的格式化器。格式化在内存中完成，随正常保存写盘一次。`apheleia-format-after-save` 在这些 Go 源码模式中保持移除。Apheleia 在首次调用它的格式化入口或启用其模式时加载。
+保存时自动格式化**默认关闭**。需要时用 `C-c t f` 在当前缓冲区开启 `apheleia-mode`，或用 `Option+Shift+F`、`Cmd+K Cmd+F`、`C-c c F` 手动格式化。Go 源码缓冲区开启后，缓冲区局部 `before-save-hook` 在访问本地文件且未缩窄时于内存中格式化，随正常保存写盘一次，并保持移除 `apheleia-format-after-save`。Apheleia 在首次调用其格式化入口或启用其模式时加载。
 
-LSP Mode 默认关闭按键触发的服务器格式化、保存前编辑和保存时格式化。花括号之间按 `RET` 时由 Emacs 的电动配对与缩进处理。服务器支持格式化时，可以显式调用 `lsp-format-buffer` 或 `lsp-format-region`。
+LSP Mode 默认关闭按键触发的服务器格式化、保存前编辑和保存时格式化。花括号之间按 `RET` 由 Emacs 的电动配对与缩进处理；服务器支持格式化时可显式调用 `lsp-format-buffer` 或 `lsp-format-region`。
 
 ## 启动实测
 
@@ -80,13 +80,13 @@ LSP Mode 默认关闭按键触发的服务器格式化、保存前编辑和保�
 | 带包 GUI | 0.571 | 0.751 | 1 |
 | 空 `elpa/` TTY，禁止网络 | 0.195 | 0.293 | 1 |
 
-启动探针结束时 LSP Mode、Company、Cape、Yasnippet、Magit、Vterm、Treemacs、Dashboard、Consult 和 Apheleia 仍处于延迟加载状态。不带参数的交互式启动若停在 `*scratch*`，会在安装了 Dashboard 时自动打开它。Orderless 随 Vertico 在 `after-init-hook` 载入，`nerd-icons` 可随 Doom Modeline 在同一阶段载入。空包启动验证了内置主题回退、空包目录和 `.gz`、TRAMP 文件名处理器。用 `*Messages*` 中的 `Emacs startup` 行查看本机数据。GUI、字体和首次编译成本会随环境变化。
+启动探针结束时 LSP Mode、Company、Cape、Yasnippet、Magit、Vterm、Treemacs、Dashboard、Consult 和 Apheleia 仍处于延迟加载状态；Orderless 随 Vertico、`nerd-icons` 可随 Doom Modeline 在 `after-init-hook` 载入。空包启动验证了内置主题回退、空包目录和 `.gz`、TRAMP 文件名处理器。用 `*Messages*` 中的 `Emacs startup` 行查看本机数据；GUI、字体和首次编译成本随环境变化。
 
 ## 常见问题
 
 - **主题或插件快捷键不可用**。缺少 `doom-themes` 时使用 `modus-vivendi-tinted`。运行 `M-x my/bootstrap-packages`，等待安装完成后重启。图标显示为空框时检查 Nerd Font 是否已安装，参见下两条。
-- **图标只显示左半边或被右侧裁切**。图标码位被映射到编程字体（0.6 em 步进宽度），字形墨迹超出步进宽度后由 Emacs 裁切。`my/setup-fonts` 会在每个图形 frame 上把 `my/nerd-icon-char-ranges`（私用区码位）前置映射到 `Symbols Nerd Font Mono`，并将 `nerd-icons-font-family` 指向该字体。用 `M-: (find-font (font-spec :family "Symbols Nerd Font Mono"))` 确认图标字体存在；缺失时会自动尝试补装或可手动安装。修改字体后重启，daemon 会话需要新 frame 才应用映射。
-- **图标字体首次自动下载**。交互式会话在初次设置或新建图形 frame 时检查字体。若 `Symbols Nerd Font Mono` 缺失且 `nerd-icons` 已安装，`my/ensure-nerd-icon-font` 会调用 `nerd-icons-install-fonts` 下载到 `~/Library/Fonts`，每个会话最多尝试一次。下载出错时在 `*Messages*` 中记录 `Nerd Font install skipped: ...`，然后继续启动。下载成功后会重新应用字体设置，如果当前进程仍找不到新字体，可重启 Emacs。也可用 `brew install --cask font-symbols-only-nerd-font` 手动安装。
+- **图标只显示左半边或被右侧裁切**。图标码位被映射到编程字体（0.6 em 步进宽度），字形墨迹超出步进宽度后被 Emacs 裁切。`my/setup-fonts` 在每个图形 frame 上把 `my/nerd-icon-char-ranges`（私用区码位）前置映射到 `Symbols Nerd Font Mono`，并将 `nerd-icons-font-family` 指向该字体。用 `M-: (find-font (font-spec :family "Symbols Nerd Font Mono"))` 确认字体存在。修改字体后重启，daemon 会话需要新 frame 才应用映射。
+- **图标字体首次自动下载**。交互式会话在初次设置或新建图形 frame 时，若 `Symbols Nerd Font Mono` 缺失且 `nerd-icons` 已安装，`my/ensure-nerd-icon-font` 会调用 `nerd-icons-install-fonts` 下载到 `~/Library/Fonts`，每个会话最多尝试一次，成功后重新应用字体设置。下载出错时在 `*Messages*` 中记录 `Nerd Font install skipped: ...` 并继续启动；当前进程仍找不到新字体时重启 Emacs。
 - **文件进入传统模式或 `prog-mode`**。运行 `M-x my/treesit-status` 检查语法库。Markdown 同时需要 `markdown` 和 `markdown-inline`，否则使用 `text-mode`。超出 `treesit-max-buffer-size` 的缓冲区也会回退。Emacs 在适用的语法自动安装路径上采用询问策略。
 - **保存后代码没有变整齐**。保存时自动格式化默认关闭。用 `C-c t f` 在当前缓冲区开启 `apheleia-mode`，或按 `Option+Shift+F` / `Cmd+K Cmd+F` 手动格式化；Go 缓冲区开启后仍只写盘一次。
 - **服务器或格式化器未启动**。在对应缓冲区用 `M-: (executable-find "工具名")` 检查 Emacs 的搜索路径。图形或 daemon 会话在 emacs-plus 未注入路径时可用 `exec-path-from-shell`。用 `M-x lsp` 手动连接服务器。

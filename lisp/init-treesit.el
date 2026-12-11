@@ -76,8 +76,8 @@
       (put 'treesit-enabled-modes 'custom-type
            (cl-subst (append choices (list markdown)) choices type :test #'eq))))
 
-  ;; Use the upstream revisions selected by Emacs 31's built-in modes.
-  ;; Matching these revisions keeps their queries and the grammar ABI compatible.
+  ;; Use the upstream revisions selected by Emacs 31's built-in modes so their
+  ;; queries and the grammar ABI stay compatible.
   (setopt treesit-language-source-alist
           '((c "https://github.com/tree-sitter/tree-sitter-c"
                :commit "3aa2995549d5d8b26928e8d3fa2770fd4327414e")

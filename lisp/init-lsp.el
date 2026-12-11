@@ -3,23 +3,12 @@
 ;;; Commentary:
 
 ;; LSP Mode is the language-server client for C, C++, Python, Go and Rust.
-;; Company consumes `lsp-completion-at-point' through `company-capf' because
-;; the completion provider is `:none', so no language-specific Company backend
-;; is installed.  Flymake renders diagnostics and xref provides navigation;
-;; both are the built-in defaults.
+;; `lsp-completion-provider' is `:none', so Company consumes the native Capf and
+;; Flymake and xref keep their built-in defaults.
 ;;
-;; Servers start only for local source buffers up to two megabytes, the
-;; client loads on demand, and a missing package or server leaves the buffer
-;; editable offline without ever attempting a download.  The Python server
-;; fallback is implemented with client priorities so only one server is
-;; selected: basedpyright, then pyright, then pylsp.
-;;
-;; The tuning recommended by the upstream performance page is spread over
-;; three files: native JSON comes from the Emacs build, `early-init.el' sets
-;; LSP_USE_PLISTS and `read-process-output-max', `init-core.el' owns the
-;; steady-state GC threshold, and this file turns off IO logging, file
-;; watchers and the idle features that would otherwise query the server after
-;; every edit.  `lsp-doctor' validates the result in a live buffer.
+;; Servers start only for local source buffers up to two megabytes; a missing
+;; package or server leaves the buffer editable offline, without downloads.
+;; Python server priority is basedpyright, then pyright, then pylsp.
 
 ;;; Code:
 
@@ -48,9 +37,8 @@
 (declare-function which-key-add-key-based-replacements "which-key"
                   (key-sequence replacement))
 
-;; Forward declarations silence byte-compilation without binding the
-;; variables, so the matching `defcustom's keep the values assigned below
-;; even though `lsp-mode' and its clients load on demand.
+;; Forward declarations silence byte-compilation without binding the variables,
+;; so the matching `defcustom's keep the values assigned below.
 (defvar lsp-keymap-prefix)
 (defvar lsp-completion-provider)
 (defvar lsp-diagnostics-provider)
@@ -93,10 +81,7 @@
   "Largest local buffer, in characters, that may start a language server.")
 
 (defun my/lsp-ensure-maybe ()
-  "Start LSP for small, local source buffers.
-Skip remote files, buffers larger than `my/lsp-source-size-limit', and
-buffers visiting no file.  Do nothing when `lsp-mode' is not installed, so a
-missing package leaves the buffer editable offline."
+  "Start LSP for small, local source buffers; skip remote and fileless ones."
   (when (and buffer-file-name
              (not (file-remote-p default-directory))
              (<= (buffer-size) my/lsp-source-size-limit)
@@ -114,16 +99,14 @@ missing package leaves the buffer editable offline."
   (setq lsp-clients-clangd-args
         '("--background-index" "--clang-tidy" "--completion-style=detailed"
           "--header-insertion=iwyu" "--pch-storage=memory"))
-  ;; Python: basedpyright/pyright (lsp-pyright, which runs basedpyright when
-  ;; it is installed) > pylsp (bundled).  The bundled `ty-ls' client stays
-  ;; disabled so a stray `ty' on PATH is never selected.
+  ;; Python: basedpyright/pyright (lsp-pyright) before pylsp (bundled); the
+  ;; bundled `ty-ls' client stays disabled so a stray `ty' is never selected.
   (setq lsp-pyright-langserver-command
         (if (executable-find "basedpyright-langserver") "basedpyright" "pyright"))
   (add-to-list 'lsp-disabled-clients 'ty-ls)
-  ;; Go: keep the gopls options used before the migration and run gopls
-  ;; directly instead of lsp-mode's default `-remote=auto' daemon sharing.
-  ;; `lsp-go-analyses' must be a JSON-serializable hash table: an alist with
-  ;; string keys breaks `json-serialize' ("wrong-type-argument symbolp").
+  ;; Go: run gopls directly instead of lsp-mode's shared `-remote=auto' daemon.
+  ;; `lsp-go-analyses' must be a hash table: string-keyed alists break
+  ;; `json-serialize'.
   (setq lsp-go-gopls-server-args nil
         lsp-go-use-placeholders t
         lsp-go-analyses (let ((table (make-hash-table :test #'equal)))
@@ -141,9 +124,8 @@ missing package leaves the buffer editable offline."
   :defer t
   :commands (lsp lsp-deferred)
   :bind (:map lsp-mode-map
-              ;; Navigation and refactoring mirror the binding set kept from the
-              ;; Eglot configuration.  `C-c l' remains the `lsp-command-map'
-              ;; prefix, so it never clashes with this `C-c c' group.
+              ;; `C-c l' stays the `lsp-command-map' prefix, so these never
+              ;; clash with the `C-c c' group.
               ("<f12>"   . lsp-find-definition)
               ("M-<f12>" . xref-find-definitions-other-window)
               ("S-<f12>" . lsp-find-references)
@@ -163,10 +145,9 @@ missing package leaves the buffer editable offline."
               ("C-c c x" . lsp-workspace-restart))
   :init
   (setq lsp-keymap-prefix "C-c l"          ; keep `s-l' and `C-c c' free
-        ;; Load only the clients this configuration supports.  This keeps the
-        ;; first start lean, registers lsp-pyright (whose autoloads do not
-        ;; require the client), and avoids the ccls C/C++ client shadowing
-        ;; clangd.
+        ;; Load only the supported clients: a lean first start, plus lsp-pyright
+        ;; (whose autoloads do not require it) registered without letting the
+        ;; ccls client shadow clangd.
         lsp-client-packages '(lsp-clangd lsp-go lsp-rust lsp-pylsp lsp-pyright)
         lsp-session-file (expand-file-name "var/lsp-session-v1" user-emacs-directory)
         lsp-request-while-no-input-may-block nil ; candidates never block input
