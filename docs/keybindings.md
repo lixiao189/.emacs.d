@@ -180,7 +180,7 @@ LSP 补全缓冲区输入一个字符并停顿 10 ms 后查询，服务端触发
 | `C-c o p`、`C-c o P` | 切换 Treemacs、选中 Treemacs 窗口 |
 | `C-x p f` / `b` / `c` | 项目内查找文件、项目缓冲区、项目编译 |
 | `C-x p p`，选项目后按 `f` / `g` / `m` / `t` / `d` | 在所选项目中查找文件、用 Consult 做 ripgrep 搜索、打开 Magit 状态、Vterm 或 Dired |
-| `C-x b`、`C-x 4 b`、`C-x p b` | `consult-buffer`、另一窗口版本、项目缓冲区 |
+| `C-x b`、`C-x 4 b`、`C-x p b` | `consult-buffer`、另一窗口版本、项目缓冲区。日志与包状态缓冲区（`*Messages*`、`*Warnings*`、`*dashboard*`、`*lsp-*`、`*apheleia-*` 等）默认不列出，按 `< SPC` 在 hidden-buffer 源中仍可访问 |
 | `M-g g` / `i` / `I` / `f` | 跳转行、`consult-imenu`、多缓冲区 imenu、`consult-flymake` |
 | `M-s l` / `L` / `r` | `consult-line`、`consult-line-multi`、`consult-ripgrep` |
 | `M-s f` | `consult-fd` |

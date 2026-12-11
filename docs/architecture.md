@@ -69,6 +69,8 @@ Go 启用 Apheleia 时由缓冲区局部 `before-save-hook` 在内存中同步�
 
 `diff-hl` 在 GUI 用左 fringe、TTY 用 margin，本地异步刷新：上一组结果读完后再启动排队的刷新，防止复用同一输出缓冲区时标记错位。`flymake` 用右 fringe。`vterm-mode` 用缓冲区局部 emulation map 把裸 `<escape>` 交给 `vterm-send-escape`，并关闭行号、`hl-line` 与 `show-paren` 装饰。
 
+缓冲区可见性由一条统一取舍决定：内部状态不 kill，只在入口处隐藏。`my/internal-buffer-names`（`init-editor`）标记 `Cmd+W` 永不关闭的日志缓存，`init-minibuffer` 把同一批名称加上 `*dashboard*`、`*lsp-*`、`*apheleia-*`、rust-analyzer 与原生编译日志写进 `consult-buffer-filter`，因此 `C-x b` 只列编辑器与工具缓冲区；这些名字仍可从 Consult 的 hidden-buffer 源（`< SPC`）和 `C-x C-b` 取回，`*Messages*`、`*Warnings*` 的历史与包状态不会被 kill 掉。Centaur Tabs 的可见标签另由 `my/editor-buffer-p`（`init-ui`）限定为文件与 `untitled` 缓冲区。
+
 Tree-sitter 按 `treesit-language-available-p` 检查每个模式的全部语法库，再写入 `treesit-enabled-modes`；保留缺库和超大缓冲区回退，以及 Markdown 双语法检查。
 
 ## 验证

@@ -101,6 +101,7 @@ emacs -Q --batch -l tests/cmd-w-test.el -f ert-run-tests-batch-and-exit
 emacs -Q --batch -l tests/diff-hl-test.el -f ert-run-tests-batch-and-exit
 emacs -Q --batch -l tests/workspace-symbol-test.el -f ert-run-tests-batch-and-exit
 emacs -Q --batch -l tests/vertico-directory-test.el -f ert-run-tests-batch-and-exit
+emacs -Q --batch -l tests/consult-filter-test.el -f ert-run-tests-batch-and-exit
 ```
 
 LSP 测试进程不会加载 `early-init.el`，因此在加载包之前自行设置 `LSP_USE_PLISTS`，与 lsp 包的编译方式保持一致。若该用例报告 plist 相关的失败，先按[语言支持](languages-and-setup.md#多语言支持)中的步骤重装 lsp 包，而不是放宽断言。
@@ -112,6 +113,8 @@ LSP 测试进程不会加载 `early-init.el`，因此在加载包之前自行设
 `diff-hl-test` 核对慢差异进程返回前可继续处理另一缓冲区的编辑、两个文件的标记分别落在正确行，以及取消进程后排队的刷新继续执行。
 
 `vertico-directory-test` 核对 minibuffer 的删除键：`DEL` 是 `vertico-directory-delete-char`（单字符，仅在 file 类别且光标紧跟 `/` 时回退一级目录），`M-DEL` 是 `vertico-directory-delete-word`。旧的 `DEL` 绑定为 `vertico-directory-delete-word` 且不检查类别，单字的命令输入（如 `M-x vterm`）按一次退格会清空全部内容。批处理无法启动真实 minibuffer，用例在临时缓冲区中桩替 `minibuffer-prompt-end` 与 `vertico--metadata-get`。
+
+`consult-filter-test` 核对 `C-x b` 的可见性：`my/internal-buffer-names` 中每个名称都有对应的 `consult-buffer-filter` 正则，日志与包状态缓冲区（`*Messages*`、`*Warnings*`、`*dashboard*`、`*lsp-*`、`*apheleia-*` 等）既不出现在默认候选里、又能从 hidden-buffer 源取回，而 `*scratch*`、文件缓冲区、`*Help*`、`*grep*` 与 Vterm 仍然列出。
 
 `gc-idle-test` 核对自适应空闲回收：延迟等于因子乘上次实测耗时并受上下界夹取、`my/collect-garbage` 记录耗时且在 minibuffer 活跃时既不回收也不覆盖测量值、回调重排同一个计时器对象并保留在 `timer-idle-list`、从回调重排时等待下一段空闲（`timer--triggered` 为 `t`，不等待则空闲时会反复全量回收）、非空闲时重排立即生效、重复 `my/arm-gc-idle-timer` 不会报错且能复活已触发或已取消的计时器（`my/reload-init` 依赖这一点），以及没有 `post-command-hook` 条目。批处理会话从不空闲（`current-idle-time` 返回 `nil`），因此用例直接调用回调并用 `timer-event-handler` 的方式驱动计时器，不等待真实空闲。
 
