@@ -620,6 +620,56 @@ SOURCE is written to main.cpp.  OPTIONS:
     (should (equal (buffer-string)
                    "// heading\nint main() {\n  obj.Widget_2_0\n}\n"))))
 
+;;; Empty-prefix triggers (no spurious keyword popup)
+
+(ert-deftest my/lsp-company-drops-false-trigger-after-closing-delimiter ()
+  "An empty-prefix Capf flagged as triggered is demoted when no trigger ends at point."
+  (with-temp-buffer
+    (insert "print(\"x\")")
+    (cl-letf (((symbol-function 'lsp-completion-at-point)
+               (lambda ()
+                 (list (point) (point) (lambda (&rest _) nil)
+                       :company-prefix-length t
+                       :company-use-while-no-input t)))
+              ((symbol-function 'my/lsp-completion-trigger-at-point-p)
+               (lambda () nil)))
+      (should-not (plist-get (nthcdr 3 (my/lsp-company-capf))
+                             :company-prefix-length)))))
+
+(ert-deftest my/lsp-company-keeps-real-trigger-flag ()
+  "A genuine trigger character at point keeps the empty-prefix flag."
+  (with-temp-buffer
+    (insert "obj.")
+    (cl-letf (((symbol-function 'lsp-completion-at-point)
+               (lambda ()
+                 (list (point) (point) (lambda (&rest _) nil)
+                       :company-prefix-length t)))
+              ((symbol-function 'my/lsp-completion-trigger-at-point-p)
+               (lambda () ".")))
+      (should (eq (plist-get (nthcdr 3 (my/lsp-company-capf))
+                             :company-prefix-length)
+                  t)))))
+
+(ert-deftest my/lsp-company-closing-delimiter-does-not-popup ()
+  "A closing delimiter after a string literal must not open the menu.
+pyright triggers completion on the double quote; lsp-mode scans two characters
+back and would read that quote past the `)' as the trigger, popping an
+empty-prefix keyword list.  The wrapper demotes it, so no popup and not even a
+candidate request reaches the server."
+  (skip-unless (my/lsp-test-mock-available-p))
+  (my/lsp-test-with-workspace
+      ("// heading\nint main() {\n  f(\"x\"\n}\n"
+       :scenario "complete" :triggers "[\".\", \"\\\"\"]" :delay 0)
+    (my/lsp-test-eob-goto "f(\"x\"")
+    (should (< (my/lsp-test-type ?\)) 150))
+    (let ((deadline (+ (float-time) 0.3)))
+      (while (< (float-time) deadline) (accept-process-output nil 0.02)))
+    (should-not (my/lsp-test-popup-p))
+    (should-not (my/lsp-test-completions))
+    (let ((capf (my/lsp-company-capf)))
+      (should capf)
+      (should-not (plist-get (nthcdr 3 capf) :company-prefix-length)))))
+
 ;;; Real clangd: RET and Flymake
 
 (ert-deftest my/lsp-company-cpp-ret-keeps-electric-indentation ()

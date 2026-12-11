@@ -19,6 +19,10 @@
 (declare-function cape-dabbrev "cape" (&optional interactive))
 (declare-function company-capf "company-capf" (command &rest args))
 (declare-function lsp-completion-at-point "lsp-completion" ())
+(declare-function lsp--capability-for-method "lsp-mode" (method))
+(declare-function lsp-completion--looking-back-trigger-characterp "lsp-completion"
+                  (trigger-characters))
+(declare-function lsp:completion-options-trigger-characters? "lsp-protocol" (options))
 (defvar cape-dabbrev-buffer-function)
 
 (defconst my/lsp-company-settings
@@ -76,10 +80,34 @@ scans the whole buffer."
           (my/cape-dabbrev--scoped capf)
         capf))))
 
+(defun my/lsp-completion-trigger-at-point-p ()
+  "Non-nil when a server completion trigger character ends at point.
+Unlike LSP Mode's own check, which scans two characters back from the symbol
+start, this inspects only the text immediately before point.  That keeps the
+real member-access triggers (dot, bracket, arrow, scope operator, quotes) but
+refuses to read a closing delimiter as one: once a string literal's closing
+quote is followed by a paren, the old scan skipped the paren and found the
+quote, popping up an empty-prefix keyword list."
+  (when (fboundp 'lsp-completion--looking-back-trigger-characterp)
+    (when-let* ((capability (and (fboundp 'lsp--capability-for-method)
+                                 (lsp--capability-for-method
+                                  "textDocument/completion")))
+                (triggers (lsp:completion-options-trigger-characters?
+                           capability)))
+      (lsp-completion--looking-back-trigger-characterp triggers))))
+
 (defun my/lsp-company-capf ()
   "Return the native LSP Capf for Company.
 The table ends an interrupted query instead of letting another completion
 style look up the stale prefix, and marks the lookup interruptible.
+
+LSP Mode reports an empty-prefix Capf as trigger-initiated by scanning two
+characters back from the symbol start.  A call that ends in a string literal
+whose closing quote is followed by a paren is therefore mistaken for the quote
+trigger and pops up the keyword list.  The flag is kept only when a trigger
+character really ends at point; otherwise it is dropped and the true (zero)
+prefix length gates the popup.  The flag only matters for an empty prefix,
+since a non-empty prefix already clears `company-minimum-prefix-length'.
 
 The result stays exclusive: a non-exclusive Capf makes
 `completion--capf-wrapper' probe the table on every data lookup, which
@@ -88,19 +116,26 @@ re-queries the server and invalidates the markers used by LSP Mode's
 nil and the Cape fallbacks take over."
   (pcase (lsp-completion-at-point)
     (`(,beg ,end ,table . ,properties)
-     `(,beg ,end
-       ,(lambda (string predicate action)
-          ;; `company--capf-wrapper' marks the buffer read-only while a Capf
-          ;; is queried; a slow server reply is awaited inside that scope, so
-          ;; writing stays allowed for its duration.
-          (let ((buffer-read-only nil)
-                (inhibit-read-only t))
-            (prog1 (funcall table string predicate action)
-              ;; An interrupted query can return an empty or stale result.
-              ;; End it before another style looks up the old prefix.
-              (when (and throw-on-input (input-pending-p))
-                (throw throw-on-input t)))))
-       :company-use-while-no-input t ,@properties))))
+     (let ((properties
+            (if (and (eq (plist-get properties :company-prefix-length) t)
+                     (= beg (point))
+                     (not (my/lsp-completion-trigger-at-point-p)))
+                (plist-put (copy-sequence properties)
+                           :company-prefix-length nil)
+              properties)))
+       `(,beg ,end
+         ,(lambda (string predicate action)
+            ;; `company--capf-wrapper' marks the buffer read-only while a Capf
+            ;; is queried; a slow server reply is awaited inside that scope, so
+            ;; writing stays allowed for its duration.
+            (let ((buffer-read-only nil)
+                  (inhibit-read-only t))
+              (prog1 (funcall table string predicate action)
+                ;; An interrupted query can return an empty or stale result.
+                ;; End it before another style looks up the old prefix.
+                (when (and throw-on-input (input-pending-p))
+                  (throw throw-on-input t)))))
+         :company-use-while-no-input t ,@properties)))))
 
 (defun my/lsp-setup-completion ()
   "Adjust native completion and popup thresholds in this buffer."
@@ -155,7 +190,9 @@ nil and the Cape fallbacks take over."
   (company-tooltip-maximum-width 80)
   (company-tooltip-align-annotations t)
   (company-format-margin-function nil)
-  (tab-always-indent 'complete)
+  ;; TAB indents, like VS Code; when the popup is already open, the
+  ;; `company-active-map' binding accepts the selected candidate instead.
+  (tab-always-indent t)
   :bind (:map company-active-map
               ("TAB" . company-complete-selection)
               ("<tab>" . company-complete-selection)

@@ -111,7 +111,7 @@ LSP 补全缓冲区输入一个字符并停顿 10 ms 后查询，服务端触发
 | `Option+H` | 在 `*company-documentation*` 中查看选中候选的文档 |
 | `Escape`、`C-g` | 关闭补全弹窗 |
 
-候选文档不随选择自动弹出，用 `Option+H`（`*company-documentation*`）或 `Cmd+K Cmd+I`（`eldoc-box-help-at-point`）查看；LSP 缓冲区也可用 `C-c c h`。`TAB` 绑定到 `indent-for-tab-command` 的模式中，弹窗之外先缩进当前行，缩进到位后再触发补全（`tab-always-indent` 为 `complete`）；yasnippet 片段占位符（含 LSP snippet）中 `TAB` 跳到下一个字段。
+候选文档不随选择自动弹出，用 `Option+H`（`*company-documentation*`）或 `Cmd+K Cmd+I`（`eldoc-box-help-at-point`）查看；LSP 缓冲区也可用 `C-c c h`。`TAB` 绑定到 `indent-for-tab-command` 的模式中只做缩进（`tab-always-indent` 为 `t`），不会主动弹出补全；补全由输入停顿、服务端触发字符或 `Option+Tab` 触发，弹窗打开后 `TAB` 才接受当前候选。yasnippet 片段占位符（含 LSP snippet）中 `TAB` 跳到下一个字段。
 
 ## 代码折叠
 

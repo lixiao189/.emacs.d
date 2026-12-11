@@ -160,6 +160,7 @@ GUI 复测时去掉 `-nw`。上述命令带有 `--eval` 参数且不访问项目
 - 在图形窗口打开含多个多行函数的 C++ 或 Python 文件。确认函数起始行左侧有箭头，点击一次折叠，再点击一次展开。修改函数起始行后，确认 Git 差异标记和折叠箭头可同时显示。用 `Option+Cmd+[` 和 `Option+Cmd+]` 复测单块折叠与展开，再用 `Cmd+K Cmd+0` 折叠顶层块、用 `Cmd+K Cmd+J` 展开全部。在终端打开同一个文件，确认折叠标记显示在行尾，并复测 `C-c @` 下的折叠按键。
 - 在 C++ 缓冲区用 `c++-ts-mode` 连上真实 `clangd`，在 `int main() {|}` 的 `{` 后按 RET。结果须为三行，依次是 `int main() {`、两个空格和 `}`。光标停在第 2 行，`(current-column)` 返回 2。另用 `M-: lsp-enable-on-type-formatting` 核对结果为 `nil`。
 - 在 C++ 缓冲区等待自动弹窗后用 `TAB` 与 `RET` 分别接受候选；用 `↓`/`↑`/`C-n`/`C-p` 切换并确认到达末尾后回到开头；`M-h` 打开选中候选的文档；`Escape` 关闭弹窗；`M-TAB`/`C-M-i`/`M-<escape>` 手动触发。确认首个候选默认选中，且输入新字符时不会把选中候选写入缓冲区。
+- 在 Python（pyright/basedpyright）缓冲区于 `print("x")` 之后输入 `)`，确认不弹出关键词补全菜单；在没有任何单词前缀的位置单独按 `TAB`，确认只做缩进、不弹出补全；而输入 `obj.`、`obj[` 等触发字符后仍会弹出补全。
 - 在服务器提供 `Widget` 时，输入小写 `wid` 应能匹配。用 `M-: (list (local-variable-p 'completion-ignore-case) completion-ignore-case)` 核对当前缓冲区的局部设置，期望为 `(t t)`。Orderless 默认还会对全小写输入应用智能大小写。
 - 确认 LSP 片段由 yasnippet 展开：选择 `Widget(std::string)` 这类带参数的候选，占位符跳转用 `TAB`。
 - 确认本地回退：在 clangd 完全不接管的位置（如注释后的普通单词前缀）仍能获得 `cape-dabbrev`/`cape-keyword` 候选；`cape-dabbrev` 只扫描当前缓冲区，并在 `(input-pending-p)` 为真时跳过，不阻塞待处理按键。服务器接管但返回空列表时，Company 不显示候选窗口，与 VS Code 一致。

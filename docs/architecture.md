@@ -51,7 +51,7 @@ flowchart LR
 
 LSP Mode 提供原生 CAPF，`lsp-completion-provider` 为 `:none`，Company 只保留 `company-capf` 一个后端，Cape 提供本地回退。CAPF 保持独占（不设 `:exclusive no`）：非独占会让 `completion--capf-wrapper` 在每次取数据时探测补全表，重复请求服务器并使 `:exit-function` 使用的 marker 失效。自动候选查询可被新输入打断，不自动查询候选文档，文档由 `M-h` 与 `Cmd+K Cmd+I` 显式查看。LSP 缓冲区用 0.01 秒和 1 字符阈值，普通缓冲区用 0.25 秒和 2 字符阈值，缓冲区局部 `completion-ignore-case` 为 `t`。
 
-Company 窗口固定使用 `company-childframe-frontend`，`company-selection-default` 为 `0`、`company-abort-on-unique-match` 与 `company-require-match` 为 `nil`，对齐 VS Code 的预选与不强制匹配。`cape-dabbrev-buffer-function` 为 `#'current-buffer`，大缓冲区的扫描窗口用带标签的 `with-restriction`，确保 Emacs 内部的 `widen` 无法解除边界。
+Company 窗口固定使用 `company-childframe-frontend`，`company-selection-default` 为 `0`、`company-abort-on-unique-match` 与 `company-require-match` 为 `nil`，对齐 VS Code 的预选与不强制匹配。`tab-always-indent` 为 `t`：`TAB` 只缩进，不主动弹出补全（弹窗已打开时仍由 `company-active-map` 接受候选）。lsp-mode 通过向前扫描两个字符判断“由触发字符发起”，于是 `print("x")` 后再输入 `)` 会把跳过 `)` 后看到的字符串引号误当成触发字符；`my/lsp-company-capf` 仅在触发字符确实紧邻 point 时才保留该标记，空前缀的关键词列表因此不再弹出。`cape-dabbrev-buffer-function` 为 `#'current-buffer`，大缓冲区的扫描窗口用带标签的 `with-restriction`，确保 Emacs 内部的 `widen` 无法解除边界。
 
 ## 语言服务与格式化
 
