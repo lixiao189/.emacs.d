@@ -31,7 +31,7 @@ Centaur Tabs 在编辑分屏顶部显示已打开的文件和 `Cmd+N` 创建的 
 
 ## Dired 文件管理
 
-按 `C-x d` 输入目录并回车，也可以用 `M-x dired`。从 `C-x p p` 选择项目后再按 `d`，可直接打开项目根目录。
+按 `C-x d` 输入目录并回车，也可以用 `M-x dired`。从 `C-x p p` 选择项目后再按 `d`，可直接打开项目根目录。每个条目前面显示 Nerd Icons 图标，用 `M-x nerd-icons-dired-mode` 可临时关闭或重新打开。
 
 | 键 | 操作 |
 | --- | --- |

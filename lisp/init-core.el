@@ -176,7 +176,8 @@ configuration cannot stop idle collection; an armed one is left alone because
     centaur-tabs dashboard indent-bars rainbow-delimiters avy vertico orderless
     marginalia nerd-icons-completion consult consult-lsp embark embark-consult company
     cape yasnippet lsp-mode lsp-pyright vterm vterm-toggle treemacs
-    treemacs-nerd-icons treemacs-magit diff-hl magit eldoc-box apheleia)
+    treemacs-nerd-icons treemacs-magit nerd-icons-dired diff-hl magit eldoc-box
+    apheleia)
   "Installable packages declared across the configuration modules.")
 
 (defun my/bootstrap-packages ()

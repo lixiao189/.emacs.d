@@ -14,7 +14,7 @@
 | `lisp/init-completion.el` | 按顺序装配 minibuffer 与缓冲区补全 |
 | `lisp/init-minibuffer.el` | minibuffer 搜索、匹配与候选操作 |
 | `lisp/init-buffer-completion.el` | Company、Cape、Yasnippet 和 LSP CAPF 的缓冲区补全 |
-| `lisp/init-tools.el` | Vterm、Treemacs、Diff-hl、Magit 和 Project |
+| `lisp/init-tools.el` | Vterm、Treemacs、Dired 图标、Diff-hl、Magit 和 Project |
 | `lisp/init-treesit.el` | 语法版本、可用性检测、安装与状态命令、主模式回退 |
 | `lisp/init-dev.el` | 开发模块入口、Flymake、Eldoc、多语言格式化与编译 |
 | `lisp/init-lsp.el` | LSP Mode 的按需启动、服务器选择和键位 |

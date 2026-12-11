@@ -116,6 +116,10 @@
   :after (treemacs magit)
   :demand t)
 
+(use-package nerd-icons-dired
+  :if (or (locate-library "nerd-icons-dired") use-package-always-ensure)
+  :hook (dired-mode . nerd-icons-dired-mode))
+
 (defun my/diff-hl-update-display ()
   "Choose margin or fringe highlighting for the current buffer and frame."
   (when (fboundp 'diff-hl-margin-local-mode)

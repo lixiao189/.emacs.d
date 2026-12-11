@@ -18,7 +18,7 @@
 | `lisp/init-completion.el` | 按顺序装配 minibuffer 与缓冲区补全 |
 | `lisp/init-minibuffer.el` | minibuffer 搜索、匹配与候选操作 |
 | `lisp/init-buffer-completion.el` | Company、Cape、Yasnippet 和 LSP CAPF 的缓冲区补全 |
-| `lisp/init-tools.el` | Vterm、Treemacs、Diff-hl、Magit 和 Project |
+| `lisp/init-tools.el` | Vterm、Treemacs、Dired 图标、Diff-hl、Magit 和 Project |
 | `lisp/init-treesit.el` | 语法版本、可用性检测、安装与状态命令、主模式回退 |
 | `lisp/init-dev.el` | 开发模块入口、Flymake、Eldoc、多语言格式化与编译 |
 | `lisp/init-lsp.el` | LSP Mode 的按需启动、服务器选择和键位 |
@@ -61,7 +61,7 @@ Go 启用 Apheleia 时由缓冲区局部 `before-save-hook` 在内存中同步�
 
 ## 字体与图标
 
-图标统一使用 `nerd-icons`，不引入 `all-the-icons`。图标码位必须由只含图标的 `Symbols Nerd Font Mono` 渲染：`my/setup-fonts` 通过前置 `my/nerd-icon-char-ranges`（仅 `nerd-icons` 使用的私用区码位）的 fontset 映射实现，并同步 `nerd-icons-font-family`。GUI 正文与 `han` 首选 `Maple Mono NF CN`，缺失时正文回退 `SF Mono`、`Menlo`，`han` 回退 `PingFang SC`；每个图形 frame（含 daemon 新建 frame）都重新应用。
+图标统一使用 `nerd-icons`，不引入 `all-the-icons`。Dired 图标由 `nerd-icons-dired` 在 `dired-mode-hook` 挂载，以 overlay 的 `after-string` 显示，不改写缓冲区文本，因此 `dired-get-filename`、标记与 Wdired 行为不变。图标码位必须由只含图标的 `Symbols Nerd Font Mono` 渲染：`my/setup-fonts` 通过前置 `my/nerd-icon-char-ranges`（仅 `nerd-icons` 使用的私用区码位）的 fontset 映射实现，并同步 `nerd-icons-font-family`。GUI 正文与 `han` 首选 `Maple Mono NF CN`，缺失时正文回退 `SF Mono`、`Menlo`，`han` 回退 `PingFang SC`；每个图形 frame（含 daemon 新建 frame）都重新应用。
 
 字体缺失时只允许 `my/ensure-nerd-icon-font` 补装：限交互式图形 frame、`locate-library` 命中 `nerd-icons`、字体已存在时不 `require`、单会话防重入，并用 `condition-case` 包住安装调用，保证离线启动从不报错。
 
