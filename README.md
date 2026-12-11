@@ -40,7 +40,7 @@
 | `Cmd+S` / `Cmd+Z` / `Cmd+/` | 保存 / 撤销 / 切换当前行或选区的注释 |
 | `Cmd+J` / `Cmd+B` | 切换终端 / 切换文件树 |
 | `Option+Cmd+[` / `Option+Cmd+]` | 在支持的 Tree-sitter 模式中折叠 / 展开当前代码块 |
-| `Cmd+W` | 优先关闭分屏，单编辑区时关闭当前标签 |
+| `Cmd+W` | 优先关闭分屏，其次关闭只剩一个分屏的 tab，最后关闭当前缓冲区（含 Dired 等工具缓冲区） |
 
 其余键位（编辑、行操作、`Cmd+K` 前缀、LSP、诊断、`C-c` / `C-x` 前缀）见 [`docs/keybindings.md`](docs/keybindings.md)，其中也包含 [Dired 文件管理](docs/keybindings.md#dired-文件管理)。
 

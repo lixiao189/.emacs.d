@@ -97,6 +97,7 @@ cp -R lisp "$empty_dir/"
 emacs -Q --batch -l tests/lsp-company-test.el -f ert-run-tests-batch-and-exit
 emacs -Q --batch -l tests/completion-fallback-test.el -f ert-run-tests-batch-and-exit
 emacs -Q --batch -l tests/gc-idle-test.el -f ert-run-tests-batch-and-exit
+emacs -Q --batch -l tests/cmd-w-test.el -f ert-run-tests-batch-and-exit
 emacs -Q --batch -l tests/diff-hl-test.el -f ert-run-tests-batch-and-exit
 emacs -Q --batch -l tests/workspace-symbol-test.el -f ert-run-tests-batch-and-exit
 emacs -Q --batch -l tests/vertico-directory-test.el -f ert-run-tests-batch-and-exit
@@ -105,6 +106,8 @@ emacs -Q --batch -l tests/vertico-directory-test.el -f ert-run-tests-batch-and-e
 LSP 测试进程不会加载 `early-init.el`，因此在加载包之前自行设置 `LSP_USE_PLISTS`，与 lsp 包的编译方式保持一致。若该用例报告 plist 相关的失败，先按[语言支持](languages-and-setup.md#多语言支持)中的步骤重装 lsp 包，而不是放宽断言。
 
 `emacs -Q --batch` 不加载 `early-init.el`，其原生编译产物写入 `~/.emacs.d/eln-cache/`；常规会话经 `startup-redirect-eln-cache` 写入 `var/eln-cache/`。两处并存是正常现象，不是缓存损坏：怀疑缓存问题时删除这两个目录和 `var/package-quickstart.el`，再用 `M-x my/update-package-quickstart` 重建。
+
+`cmd-w-test` 核对 `Cmd+W` 的分层行为：一个 tab 只剩一个分屏时关闭该 tab 并保留缓冲区，tab 内有多个分屏时只关分屏，Dired 在唯一窗口中被 kill、在 tab 中随 tab 关闭而保留，以及 `*Messages*`、`*eldoc*` 这类日志缓冲区永不被关闭。批处理下用 `tab-bar-mode` 与 frame 参数 `tab-bar-lines` 模拟多 tab。
 
 `diff-hl-test` 核对慢差异进程返回前可继续处理另一缓冲区的编辑、两个文件的标记分别落在正确行，以及取消进程后排队的刷新继续执行。
 

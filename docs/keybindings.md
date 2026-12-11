@@ -18,14 +18,14 @@
 | `Cmd+\` | 向右分屏并选中新窗口 |
 | `C-x 5 2` / `C-x 5 0` | 新建 frame / 关闭当前 frame（macOS 上的整个 Emacs 窗口） |
 | `C-x 0` / `C-x 1` | 关闭当前分屏 / 保留当前分屏并关闭同一 frame 内的其他分屏 |
-| `Cmd+W` | 优先关闭当前分屏。只剩主编辑区时关闭当前文件或未命名标签，没有编辑器时关闭 frame |
+| `Cmd+W` | 优先关闭当前分屏；分屏关完且当前 tab 只剩一个分屏时关闭该 tab；只剩主编辑区时关闭当前缓冲区，没有可关闭的缓冲区时关闭 frame |
 | `Cmd+1` 至 `Cmd+9`、`Cmd+{` / `Cmd+}`、`Option+Cmd+←/→` | 在 Centaur Tabs 中选择第 N 个可见标签、上一个或下一个标签 |
 | `Cmd+Shift+T` | 恢复关闭的工作区布局。新建等其他布局操作使用 `C-x t` 前缀 |
 | `Option+Z` | 切换 `visual-line-mode` |
 | `Cmd+B`、`Cmd+Shift+E` | 切换 Treemacs、选中 Treemacs 窗口 |
 | `Cmd+J`、`Ctrl+反引号`、`C-c t t` | 切换项目 Vterm |
 
-Centaur Tabs 在编辑分屏顶部显示已打开的文件和 `Cmd+N` 创建的 `untitled` 缓冲区，用 Nerd Icons 显示文件类型；未保存的内容在关闭缓冲区时会询问确认。`Cmd+W` 关闭分屏时保留其中的缓冲区和改动；只剩主编辑区时，如果当前缓冲区同时显示在其他 frame，则切走当前视图而不关闭缓冲区。关闭布局后仍可用 `C-x b` 找回缓冲区。用 `Cmd+W` 关闭最后一个独立的 macOS 窗口时，Emacs 隐藏并保留会话，从 Dock 点击图标可回来；退出 Emacs 用 `Cmd+Q`。
+Centaur Tabs 在编辑分屏顶部显示已打开的文件和 `Cmd+N` 创建的 `untitled` 缓冲区，用 Nerd Icons 显示文件类型；未保存的内容在关闭缓冲区时会询问确认。`Cmd+W` 关闭分屏时保留其中的缓冲区和改动；分屏已是当前 tab 的最后一个分屏时关闭整个 tab，其中的缓冲区同样保留在缓冲区列表。只剩主编辑区时，如果当前缓冲区同时显示在其他 frame，则切走当前视图而不关闭缓冲区。除文件与 `untitled` 缓冲区外，`Cmd+W` 也关闭 Dired、`*Help*`、`*grep*`、Vterm 等工具缓冲区（进程类会先询问），只有 `*Messages*`、`*eldoc*`、`*Flymake log*` 这类日志缓存和名称以空格开头的内部缓冲区不会被关闭，此时按关闭 frame 处理。关闭布局后仍可用 `C-x b` 找回缓冲区。用 `Cmd+W` 关闭最后一个独立的 macOS 窗口时，Emacs 隐藏并保留会话，从 Dock 点击图标可回来；退出 Emacs 用 `Cmd+Q`。
 
 从 Finder、`open -a` 或拖放送来的文件在原 frame 内打开：`ns-pop-up-frames` 为 `nil`，文件替换当前选中窗口的缓冲区；默认值 `fresh` 只在某个窗口可见 `*scratch*` 时才复用 frame，Dashboard 启动后该条件不成立。文件已显示在某个窗口时直接选中并抬升那个 frame。
 

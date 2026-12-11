@@ -341,6 +341,27 @@ A positive ARG moves the lines down and a negative ARG moves them up."
       (memq #'my/confirm-close-untitled-buffer
             (buffer-local-value 'kill-buffer-query-functions buffer))))
 
+(defconst my/internal-buffer-names
+  '("*Messages*" "*eldoc*" "*Warnings*" "*Flymake log*"
+    "*Flymake diagnostics*" "*Compile-Log*" "*Backtrace*")
+  "Buffers that `Cmd+W' must never close.
+
+These are package caches and logs that are recreated on demand, so closing
+them destroys state without giving the user anything back.  Hidden buffers,
+whose names start with a space, are excluded by `my/closable-buffer-p'.")
+
+(defun my/closable-buffer-p (buffer)
+  "Return non-nil when `Cmd+W' may close BUFFER.
+
+Unlike `my/editor-buffer-p', which mirrors the Centaur Tabs list and only
+accepts file buffers, this accepts tool buffers such as Dired, help and grep.
+`kill-buffer' still asks about modified contents, running processes and
+untitled buffers through `kill-buffer-query-functions'."
+  (let ((name (buffer-name buffer)))
+    (and (not (minibufferp buffer))
+         (not (string-prefix-p " " name))
+         (not (member name my/internal-buffer-names)))))
+
 (defun my/open-init-file ()
   "Open this configuration's init.el."
   (interactive)
@@ -373,13 +394,19 @@ A positive ARG moves the lines down and a negative ARG moves them up."
       (delete-frame frame))))
 
 (defun my/close-split-buffer-or-frame ()
-  "Close the selected split, editor buffer, or frame in that order."
+  "Close the selected split, tab, buffer, or frame in that order.
+
+`window-deletable-p' reports `tab' when closing the tab is what actually
+removes the window, that is when the tab holds a single split.  Closing the
+tab keeps its buffers alive, like closing a split does."
   (interactive)
   (let* ((window (selected-window))
-         (buffer (window-buffer window)))
+         (buffer (window-buffer window))
+         (deletable (window-deletable-p window)))
     (cond
-     ((eq (window-deletable-p window) t) (delete-window window))
-     ((my/editor-buffer-p buffer)
+     ((eq deletable 'tab) (tab-bar-close-tab))
+     ((eq deletable t) (delete-window window))
+     ((my/closable-buffer-p buffer)
       (if (delq window (get-buffer-window-list buffer nil t))
           (switch-to-prev-buffer window 'bury)
         (kill-buffer buffer)))
