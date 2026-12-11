@@ -31,6 +31,8 @@ Centaur Tabs 在编辑分屏顶部显示已打开的文件和 `Cmd+N` 创建的 
 
 关闭布局后，仍可用 `C-x b` 找回缓冲区。用 `Cmd+W` 关闭最后一个独立的 macOS 窗口时，Emacs 隐藏并保留会话，从 Dock 点击图标可回来。退出 Emacs 用 `Cmd+Q`。
 
+从 Finder、`open -a` 或拖放送来的文件在原 frame 内打开：`init-core.el` 把 `ns-pop-up-frames` 设为 `nil`，因此文件替换当前选中窗口的缓冲区，不新建 frame（默认值 `fresh` 只在某个窗口可见 `*scratch*` 时才复用 frame，Dashboard 启动后该条件不成立）。如果该文件已经显示在某个窗口，则直接选中并抬升那个 frame，不会重复打开。
+
 ## Dired 文件管理
 
 按 `C-x d` 输入目录并回车，也可以用 `M-x dired`。从 `C-x p p` 选择项目后再按 `d`，可直接打开项目根目录。

@@ -115,10 +115,16 @@ a timer that is still in `timer-idle-list'."
 
 (add-hook 'after-init-hook #'my/setup-startup-gc 90)
 
+;; `ns-pop-up-frames' defaults to `fresh', which only reuses an existing frame
+;; when some window visibly shows `*scratch*'.  Dashboard takes the only window
+;; at startup, so every Finder request used to open a new frame.  nil makes
+;; `ns-find-file' run plain `find-file' in the selected window instead (a file
+;; already shown somewhere keeps its window, per the `bufwin1' branch).
 (when (eq system-type 'darwin)
   (setq ns-command-modifier 'super
         ns-alternate-modifier 'meta
-        ns-use-proxy-icon nil))
+        ns-use-proxy-icon nil
+        ns-pop-up-frames nil))
 (setq frame-title-format '("%b — Emacs"))
 
 (set-default-coding-systems 'utf-8)
