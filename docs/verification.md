@@ -104,6 +104,8 @@ emacs -Q --batch -l tests/vertico-directory-test.el -f ert-run-tests-batch-and-e
 
 LSP 测试进程不会加载 `early-init.el`，因此在加载包之前自行设置 `LSP_USE_PLISTS`，与 lsp 包的编译方式保持一致。若该用例报告 plist 相关的失败，先按[语言支持](languages-and-setup.md#多语言支持)中的步骤重装 lsp 包，而不是放宽断言。
 
+`emacs -Q --batch` 不加载 `early-init.el`，其原生编译产物写入 `~/.emacs.d/eln-cache/`；常规会话经 `startup-redirect-eln-cache` 写入 `var/eln-cache/`。两处并存是正常现象，不是缓存损坏：怀疑缓存问题时删除这两个目录和 `var/package-quickstart.el`，再用 `M-x my/update-package-quickstart` 重建。
+
 `diff-hl-test` 核对慢差异进程返回前可继续处理另一缓冲区的编辑、两个文件的标记分别落在正确行，以及取消进程后排队的刷新继续执行。
 
 `vertico-directory-test` 核对 minibuffer 的删除键：`DEL` 是 `vertico-directory-delete-char`（单字符，仅在 file 类别且光标紧跟 `/` 时回退一级目录），`M-DEL` 是 `vertico-directory-delete-word`。旧的 `DEL` 绑定为 `vertico-directory-delete-word` 且不检查类别，单字的命令输入（如 `M-x vterm`）按一次退格会清空全部内容。批处理无法启动真实 minibuffer，用例在临时缓冲区中桩替 `minibuffer-prompt-end` 与 `vertico--metadata-get`。
