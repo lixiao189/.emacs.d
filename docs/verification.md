@@ -133,7 +133,7 @@ GUI 复测时去掉 `-nw`。上述命令带有 `--eval` 参数且不访问项目
 
 ### 补全与语言服务回归（真实按键）
 
-确认 LSP 管理的缓冲区使用原生 CAPF，`lsp-completion-provider` 等于 `:none`。用 `M-: (list company-backends company-idle-delay company-minimum-prefix-length)` 查看当前缓冲区设置。LSP 补全启用时返回 `((company-capf) 0.01 1)`，普通缓冲区默认返回 `((company-capf) 0.25 2)`。关闭 LSP 补全后检查原局部设置已恢复。补全窗口使用 `company-childframe-frontend`，候选图标由 `my/company-nerd-icons-margin` 用 `nerd-icons` 的 codicon 渲染；用 `M-: company-frontends` 与 `M-: company-format-margin-function` 核对。用 `M-: completion-at-point-functions` 核对只有一个 LSP 候选源，以及其余 CAPF 保留。空候选、关闭语言服务与缺包场景应保留本地补全。
+确认 LSP 管理的缓冲区使用原生 CAPF，`lsp-completion-provider` 等于 `:none`。用 `M-: (list company-backends company-idle-delay company-minimum-prefix-length)` 查看当前缓冲区设置。LSP 补全启用时返回 `((company-capf) 0.01 1)`，普通缓冲区默认返回 `((company-capf) 0.25 2)`。关闭 LSP 补全后检查原局部设置已恢复。补全窗口使用 `company-childframe-frontend`，候选不显示类型图标（`company-format-margin-function` 为 `nil`，没有图标列，候选文本从行首开始）；用 `M-: company-frontends` 与 `M-: company-format-margin-function` 核对。用 `M-: completion-at-point-functions` 核对只有一个 LSP 候选源，以及其余 CAPF 保留。空候选、关闭语言服务与缺包场景应保留本地补全。
 
 用 `tests/mock-completion-lsp.py --delay 0.3 --resolve ok --resolve-delay 0.3 --scenario incomplete --honor-cancel --log <新路径>` 作为临时 clangd 联系命令。每次使用独立日志。对照已有弹窗与尚未弹窗的场景，从外部 TTY 或 NS 实际注入按键。待日志确认发出 `textDocument/completion` 后发送下一键。记录写入按键到文本插入、命令结束和候选出现的独立耗时。确认新键在服务器回包前写入，最终文本完整，协议中有取消，浏览候选期间没有 `completionItem/resolve`。停下来时确认候选出现，再手动用 `M-h` 验证文档查询。用 `revision` 场景核对菜单打开后服务器更换候选的行为。
 

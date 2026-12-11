@@ -21,10 +21,8 @@
 
 (declare-function yas-reload-all "yasnippet" (&optional no-jit interactive))
 (declare-function cape-dabbrev "cape" (&optional interactive))
-(declare-function company-call-backend "company" (&rest args))
 (declare-function company-capf "company-capf" (command &rest args))
 (declare-function lsp-completion-at-point "lsp-completion" ())
-(declare-function nerd-icons-codicon "nerd-icons" (icon-name))
 (defvar cape-dabbrev-buffer-function)
 
 (defconst my/lsp-company-settings
@@ -152,64 +150,6 @@ entirely, the Capf returns nil and the Cape fallbacks in
 
 (add-hook 'lsp-completion-mode-hook #'my/lsp-setup-completion)
 
-;;; Candidate icons
-
-(defconst my/company-kind-icons
-  '((array . "symbol_array")
-    (boolean . "symbol_boolean")
-    (class . "symbol_class")
-    (color . "symbol_color")
-    (constant . "symbol_constant")
-    (constructor . "triangle_right")
-    (enum . "symbol_enum")
-    (enum-member . "symbol_enum_member")
-    (event . "symbol_event")
-    (field . "symbol_field")
-    (file . "symbol_file")
-    (folder . "folder")
-    (function . "symbol_method")
-    (interface . "symbol_interface")
-    (keyword . "symbol_keyword")
-    (method . "symbol_method")
-    (module . "file_submodule")
-    (numeric . "symbol_numeric")
-    (operator . "symbol_operator")
-    (property . "symbol_property")
-    (reference . "references")
-    (snippet . "symbol_snippet")
-    (string . "symbol_string")
-    (struct . "symbol_structure")
-    (text . "symbol_key")
-    (type-parameter . "list_unordered")
-    (unit . "symbol_ruler")
-    (value . "symbol_field")
-    (variable . "symbol_variable"))
-  "Completion kind to the codicon used in the popup margin.")
-
-(defconst my/company-default-icon "symbol_misc"
-  "Codicon used when a candidate kind has no mapping.")
-
-(defun my/company-icon (kind)
-  "Return the Nerd Icon glyph for completion KIND.
-Return an empty string when `nerd-icons' or the icon is unavailable, so a
-missing package leaves the popup usable without icons."
-  (if (require 'nerd-icons nil t)
-      (or (ignore-errors
-            (nerd-icons-codicon
-             (concat "nf-cod-" (or (alist-get kind my/company-kind-icons)
-                                   my/company-default-icon))))
-          "")
-    ""))
-
-(defun my/company-nerd-icons-margin (candidate _selected)
-  "Return the popup margin for CANDIDATE with a Nerd Icon for its kind.
-Company calls this with a nil CANDIDATE to measure the default margin."
-  (when candidate
-    (let ((icon (my/company-icon (ignore-errors
-                                   (company-call-backend 'kind candidate)))))
-      (unless (string-empty-p icon)
-        (concat icon " ")))))
-
 (use-package company
   :if (or (locate-library "company") use-package-always-ensure)
   :hook ((prog-mode . company-mode)
@@ -239,7 +179,7 @@ Company calls this with a nil CANDIDATE to measure the default margin."
   (company-tooltip-minimum-width 25)
   (company-tooltip-maximum-width 80)
   (company-tooltip-align-annotations t)
-  (company-format-margin-function #'my/company-nerd-icons-margin)
+  (company-format-margin-function nil)
   (tab-always-indent 'complete)
   :bind (:map company-active-map
               ("TAB" . company-complete-selection)
