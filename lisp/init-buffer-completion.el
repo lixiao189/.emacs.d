@@ -195,6 +195,12 @@ entirely, the Capf returns nil and the Cape fallbacks in
   :config
   ;; The childframe frontend lives in its own library.
   (require 'company-childframe)
+  ;; No border around the popup.  On some builds the child-frame border renders
+  ;; as a wider inset on the left, showing as a blank strip between the outline
+  ;; and the highlighted candidate; a zero width removes the outline and that
+  ;; inset together.  The tooltip background still separates the popup from the
+  ;; buffer.
+  (setq company-childframe-border-width 0)
   ;; `company-mode-map' already remaps `completion-at-point' and
   ;; `complete-symbol' to Company, so this mirrors the old manual trigger.
   (keymap-set company-mode-map "M-<escape>" #'company-manual-begin))
