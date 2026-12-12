@@ -1,6 +1,6 @@
 # Emacs 31 macOS 开发配置
 
-面向 macOS 的模块化 Emacs 31 配置：内置 Project、Tree-sitter 和 Flymake 打底，LSP Mode 提供语言服务，Company 展示补全，Centaur Tabs 用 Nerd Icons 显示文件标签。quickstart、启动期 GC 调整与按需加载缩短冷启动，编辑键位对齐 macOS 版 VS Code（`Cmd` 家族、`Cmd+K` 前缀、`Cmd`+鼠标左键跳转定义），同时保留 `C-c` / `C-x` 前缀。
+面向 macOS 的模块化 Emacs 31 配置：内置 Project、Tree-sitter 和 Flymake 打底，LSP Mode 提供语言服务，Corfu 展示补全，Centaur Tabs 用 Nerd Icons 显示文件标签。quickstart、启动期 GC 调整与按需加载缩短冷启动，编辑键位对齐 macOS 版 VS Code（`Cmd` 家族、`Cmd+K` 前缀、`Cmd`+鼠标左键跳转定义），同时保留 `C-c` / `C-x` 前缀。
 
 ## 目录结构
 
@@ -13,7 +13,7 @@
 | `lisp/init-editor.el` | VS Code 风格 Cmd 键位、`Cmd+K` 前缀、鼠标跳转定义、Which-Key、Repeat、EditorConfig 和 Avy |
 | `lisp/init-completion.el` | 补全入口，按顺序加载 minibuffer 与缓冲区补全 |
 | `lisp/init-minibuffer.el` | Vertico、Orderless、Marginalia、Nerd Icons、Consult 和 Embark |
-| `lisp/init-buffer-completion.el` | Company、Cape、Yasnippet 与 LSP CAPF 接线 |
+| `lisp/init-buffer-completion.el` | Corfu、Cape、Yasnippet 与 LSP CAPF 接线 |
 | `lisp/init-tools.el` | Vterm、Treemacs、Diff-hl、Magit 和 Project |
 | `lisp/init-treesit.el` | 语法库安装与状态、主模式选择、回退和代码折叠 |
 | `lisp/init-dev.el` | 开发模块入口、Flymake、Eldoc、多语言格式化与编译 |

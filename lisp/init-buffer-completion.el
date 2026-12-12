@@ -2,14 +2,14 @@
 
 ;;; Commentary:
 
-;; Company renders the popup and `company-capf' bridges the standard
-;; `completion-at-point-functions' chain, so every candidate comes from a Capf
-;; and no language-specific backend is installed.  The popup follows the VS
-;; Code widget: first candidate preselected, TAB/RET accept it, arrows cycle,
-;; Escape closes, and typing never accepts.  LSP buffers query after 10 ms with
-;; one character, other buffers after 250 ms with two; a server trigger skips
-;; the prefix threshold.  Cape supplies file, keyword and buffer words as the
-;; local fallback.
+;; Corfu renders the popup in an optimized child frame (native Emacs 31
+;; geometry diffing and atomic positioning on GUI, native child frame on TTY)
+;; directly from the standard `completion-at-point-functions' chain.  The popup
+;; follows the VS Code widget: first candidate preselected, TAB/RET accept it,
+;; arrows cycle, Escape closes, and typing never accepts.  LSP buffers query
+;; asynchronously after 10 ms with one character so typing never blocks; other
+;; buffers use 250 ms with two characters.  Cape supplies file, keyword and
+;; buffer words as the local fallback.
 
 ;;; Code:
 
@@ -18,10 +18,11 @@
 
 (declare-function yas-reload-all "yasnippet" (&optional no-jit interactive))
 (declare-function cape-dabbrev "cape" (&optional interactive))
-(declare-function company-capf "company-capf" (command &rest args))
-(declare-function company-idle-begin "company" (buf win tick pos))
-(declare-function company--continue "company" ())
-(declare-function company-call-frontends "company" (command))
+(declare-function cape-wrap-buster "cape" (capf &optional valid))
+(declare-function corfu-auto--complete-deferred "corfu-auto" (&optional tick))
+(declare-function corfu--exhibit "corfu" ())
+(declare-function corfu-popupinfo-mode "corfu-popupinfo" (&optional arg))
+(declare-function corfu-history-mode "corfu-history" (&optional arg))
 (declare-function lsp-completion-at-point "lsp-completion" ())
 (declare-function lsp--capability-for-method "lsp-mode" (method))
 (declare-function lsp-request-async "lsp-mode" (method params callback &rest args))
@@ -32,17 +33,19 @@
                   (trigger-characters))
 (declare-function lsp:completion-options-trigger-characters? "lsp-protocol" (options))
 (defvar cape-dabbrev-buffer-function)
-(defvar company-candidates)
-(defvar company-idle-delay)
+(defvar corfu--input)
+(defvar corfu-mode-map)
 (defvar lsp-completion--last-result)
+(defvar yas-verbosity)
 
-(defconst my/lsp-company-settings
-  '((company-idle-delay . 0.01)
-    (company-minimum-prefix-length . 1))
-  "Company settings for LSP completion buffers.")
+(defconst my/lsp-corfu-settings
+  '((corfu-auto-delay . 0.01)
+    (corfu-auto-prefix . 1)
+    (corfu-popupinfo-delay . nil))
+  "Corfu settings for LSP completion buffers.")
 
-(defvar-local my/lsp-company-previous-settings nil
-  "Company variables and any local values from before LSP completion.")
+(defvar-local my/lsp-corfu-previous-settings nil
+  "Corfu variables and any local values from before LSP completion.")
 
 (defvar-local my/lsp-async-completion-ready nil
   "Delivered async completion response as (BOUNDS-START . RESP-OR-EMPTY).")
@@ -53,6 +56,11 @@
 (defun my/completion-setup-ignore-case ()
   "Make in-buffer completion case-insensitive, as in VS Code."
   (setq-local completion-ignore-case t))
+
+(defun my/corfu-auto-non-essential (orig &rest args)
+  "Bind `non-essential' during automatic Corfu completion."
+  (let ((non-essential t))
+    (apply orig args)))
 
 (defvar my/cape-dabbrev-full-scan-limit (* 100 1024)
   "Buffers larger than this many characters use a windowed dabbrev scan.
@@ -115,7 +123,7 @@ quote, popping up an empty-prefix keyword list."
 
 (defun my/lsp-async-request-completion (beg method params)
   "Send an asynchronous completion request for BEG without blocking input.
-When the server replies, store the result and refresh Company if the buffer
+When the server replies, store the result and refresh Corfu if the buffer
 context is still valid."
   (let* ((buf (current-buffer))
          (tick (buffer-chars-modified-tick))
@@ -131,7 +139,7 @@ context is still valid."
              (when (equal my/lsp-async-completion-inflight key)
                (setq my/lsp-async-completion-inflight nil)
                (when (and (eq (window-buffer (selected-window)) buf)
-                          (bound-and-true-p company-mode)
+                          (bound-and-true-p corfu-mode)
                           (bound-and-true-p lsp-completion-mode)
                           (>= (point) beg)
                           (<= (point) (line-end-position)))
@@ -146,12 +154,12 @@ context is still valid."
                    (when (or (not incomplete)
                              (and (= cur-tick tick) (= cur-pt pt)))
                      (setq my/lsp-async-completion-ready (cons beg (or resp :empty)))
-                     (if (bound-and-true-p company-candidates)
-                         (let ((company-idle-delay nil))
-                           (company--continue)
-                           (when (bound-and-true-p company-candidates)
-                             (company-call-frontends 'post-command)))
-                       (company-idle-begin buf (selected-window) cur-tick cur-pt)))))))))
+                     (if (bound-and-true-p completion-in-region-mode)
+                         (progn
+                           (setq corfu--input nil)
+                           (corfu--exhibit))
+                       (when (fboundp 'corfu-auto--complete-deferred)
+                         (corfu-auto--complete-deferred))))))))))
        :mode 'detached
        :cancel-token 'my/lsp-async-completion
        :error-handler (lambda (_err)
@@ -165,8 +173,8 @@ context is still valid."
                              (when (equal my/lsp-async-completion-inflight key)
                                (setq my/lsp-async-completion-inflight nil)))))))))
 
-(defun my/lsp-company-capf ()
-  "Return the native LSP Capf for Company with non-blocking async requests.
+(defun my/lsp-corfu-capf ()
+  "Return the native LSP Capf for Corfu with non-blocking async requests.
 Automatic (`non-essential') cache misses dispatch `lsp-request-async' and return
 immediately instead of waiting inside `post-command-hook'.  While a popup is
 already open on an incomplete list, the previous candidates are filtered
@@ -178,7 +186,7 @@ whose closing quote is followed by a paren is therefore mistaken for the quote
 trigger and pops up the keyword list.  The flag is kept only when a trigger
 character really ends at point; otherwise it is dropped and the true (zero)
 prefix length gates the popup.  The flag only matters for an empty prefix,
-since a non-empty prefix already clears `company-minimum-prefix-length'.
+since a non-empty prefix already clears `corfu-auto-prefix'.
 
 The result stays exclusive: a non-exclusive Capf makes
 `completion--capf-wrapper' probe the table on every data lookup, which
@@ -196,42 +204,47 @@ nil and the Cape fallbacks take over."
               properties)))
        `(,beg ,end
          ,(lambda (string predicate action)
-            ;; `company--capf-wrapper' marks the buffer read-only while a Capf
-            ;; is queried; a slow server reply is awaited inside that scope, so
-            ;; writing stays allowed for its duration.
-            (let ((buffer-read-only nil)
-                  (inhibit-read-only t))
-              (prog1
-                  (if (and non-essential
-                           (not (eq action 'metadata))
-                           (not (eq (car-safe action) 'boundaries))
-                           (fboundp 'lsp-request-async))
-                      (let ((res
-                             (catch 'my/lsp-async-pending
-                               (cl-letf (((symbol-function 'lsp-request-while-no-input)
-                                          (lambda (method params)
-                                            (if (and my/lsp-async-completion-ready
-                                                     (eql (car my/lsp-async-completion-ready) beg))
-                                                (let ((resp (cdr my/lsp-async-completion-ready)))
-                                                  (setq my/lsp-async-completion-ready nil)
-                                                  (unless (eq resp :empty) resp))
-                                              (my/lsp-async-request-completion beg method params)
-                                              (throw 'my/lsp-async-pending 'my/lsp-async-pending)))))
-                                 (funcall table string predicate action)))))
-                        (if (eq res 'my/lsp-async-pending)
-                            ;; Keep filtering existing candidates locally while the
-                            ;; popup is open and the server computes the new list.
-                            (when (and (bound-and-true-p company-candidates)
-                                       (bound-and-true-p lsp-completion--last-result))
-                              (complete-with-action action lsp-completion--last-result
-                                                    string predicate))
-                          res))
-                    (funcall table string predicate action))
-                ;; An interrupted query can return an empty or stale result.
-                ;; End it before another style looks up the old prefix.
-                (when (and throw-on-input (input-pending-p))
-                  (throw throw-on-input t)))))
-         :company-use-while-no-input t ,@properties)))))
+            (prog1
+                (if (and non-essential
+                         (not (eq action 'metadata))
+                         (not (eq (car-safe action) 'boundaries))
+                         (fboundp 'lsp-request-async))
+                    (let ((res
+                           (catch 'my/lsp-async-pending
+                             (cl-letf (((symbol-function 'lsp-request-while-no-input)
+                                        (lambda (method params)
+                                          (if (and my/lsp-async-completion-ready
+                                                   (eql (car my/lsp-async-completion-ready) beg))
+                                              (let ((resp (cdr my/lsp-async-completion-ready)))
+                                                (setq my/lsp-async-completion-ready nil)
+                                                (unless (eq resp :empty) resp))
+                                            (my/lsp-async-request-completion beg method params)
+                                            (throw 'my/lsp-async-pending 'my/lsp-async-pending)))))
+                               (funcall table string predicate action)))))
+                      (if (eq res 'my/lsp-async-pending)
+                          ;; Keep filtering existing candidates locally while the
+                          ;; popup is open and the server computes the new list.
+                          (when (and (bound-and-true-p completion-in-region-mode)
+                                     (bound-and-true-p lsp-completion--last-result))
+                            (complete-with-action action lsp-completion--last-result
+                                                  string predicate))
+                        res))
+                  (funcall table string predicate action))
+              ;; An interrupted query can return an empty or stale result.
+              ;; End it before another style looks up the old prefix.
+              (when (and throw-on-input (input-pending-p))
+                (throw throw-on-input t))))
+         ,@properties)))))
+
+(defun my/lsp-completion-capf ()
+  "Refresh the async LSP Capf when input changes or an async reply arrives."
+  (if (fboundp 'cape-wrap-buster)
+      (cape-wrap-buster
+       #'my/lsp-corfu-capf
+       (lambda (old new)
+         (and (not my/lsp-async-completion-ready)
+              (equal old new))))
+    (my/lsp-corfu-capf)))
 
 (defun my/lsp-setup-completion ()
   "Adjust native completion and popup thresholds in this buffer."
@@ -241,74 +254,100 @@ nil and the Cape fallbacks take over."
           (setq-local completion-at-point-functions
                       (mapcar (lambda (capf)
                                 (if (eq capf #'lsp-completion-at-point)
-                                    #'my/lsp-company-capf
+                                    #'my/lsp-completion-capf
                                   capf))
-                              (remq #'my/lsp-company-capf
+                              (remq #'my/lsp-completion-capf
                                     completion-at-point-functions))))
         (my/completion-setup-ignore-case)
-        (unless my/lsp-company-previous-settings
-          (dolist (setting my/lsp-company-settings)
+        (unless my/lsp-corfu-previous-settings
+          (dolist (setting my/lsp-corfu-settings)
             (let ((variable (car setting)))
               (push (cons variable (when (local-variable-p variable)
                                      (list (symbol-value variable))))
-                    my/lsp-company-previous-settings)
+                    my/lsp-corfu-previous-settings)
               (set (make-local-variable variable) (cdr setting))))))
     (setq-local completion-at-point-functions
-                (remq #'my/lsp-company-capf completion-at-point-functions))
+                (remq #'my/lsp-completion-capf completion-at-point-functions))
     (setq my/lsp-async-completion-ready nil
           my/lsp-async-completion-inflight nil)
-    (dolist (setting my/lsp-company-previous-settings)
+    (dolist (setting my/lsp-corfu-previous-settings)
       (if (cdr setting)
           (set (car setting) (cadr setting))
         (kill-local-variable (car setting))))
-    (setq my/lsp-company-previous-settings nil)))
+    (setq my/lsp-corfu-previous-settings nil)))
 
 (add-hook 'lsp-completion-mode-hook #'my/lsp-setup-completion)
 
-(use-package company
-  :if (or (locate-library "company") use-package-always-ensure)
-  :hook ((prog-mode . company-mode)
-         (shell-mode . company-mode)
-         (eshell-mode . company-mode)
-         (conf-mode . company-mode)
-         (company-mode . my/completion-setup-ignore-case))
+(use-package corfu
+  :if (or (locate-library "corfu") use-package-always-ensure)
+  :hook ((prog-mode . corfu-mode)
+         (shell-mode . corfu-mode)
+         (eshell-mode . corfu-mode)
+         (conf-mode . corfu-mode)
+         (corfu-mode . my/completion-setup-ignore-case))
   :custom
-  (company-backends '(company-capf)) ; candidates come only from the Capf chain
-  (company-frontends '(company-pseudo-tooltip-frontend))
-  (company-idle-delay 0.25)
-  (company-minimum-prefix-length 2)
+  (corfu-auto t)
+  (corfu-auto-delay 0.25)
+  (corfu-auto-prefix 2)
+  ;; Ordinary Corfu buffers trigger only from the delayed auto path.
+  (corfu-auto-trigger "")
   ;; VS Code preselects the first candidate, including a unique match.
-  (company-selection-default 0)
-  (company-abort-on-unique-match nil)
-  ;; Typing is never blocked by a required match.
-  (company-require-match nil)
-  (company-selection-wrap-around t)
-  (company-tooltip-limit 12)
-  (company-tooltip-minimum-width 25)
-  (company-tooltip-maximum-width 80)
-  (company-tooltip-align-annotations t)
-  (company-format-margin-function nil)
+  (corfu-preselect 'first)
+  (corfu-preview-current nil)
+  (corfu-on-exact-match 'show)
+  (corfu-quit-at-boundary 'separator)
+  (corfu-quit-no-match 'separator)
+  (corfu-count 12)
+  (corfu-min-width 25)
+  (corfu-max-width 80)
+  (corfu-cycle t)
+  (corfu-scroll-margin 4)
   ;; TAB indents, like VS Code; when the popup is already open, the
-  ;; `company-active-map' binding accepts the selected candidate instead.
+  ;; `corfu-map' binding accepts the selected candidate instead.
   (tab-always-indent t)
-  :bind (:map company-active-map
-              ("TAB" . company-complete-selection)
-              ("<tab>" . company-complete-selection)
-              ("RET" . company-complete-selection)
-              ("<return>" . company-complete-selection)
-              ("<down>" . company-select-next)
-              ("C-n" . company-select-next)
-              ("<up>" . company-select-previous)
-              ("C-p" . company-select-previous)
-              ("M-TAB" . company-complete)
-              ("<escape>" . company-abort))
+  :bind (:map corfu-map
+              ("TAB" . corfu-insert)
+              ("<tab>" . corfu-insert)
+              ("RET" . corfu-insert)
+              ("<return>" . corfu-insert)
+              ("<down>" . corfu-next)
+              ("C-n" . corfu-next)
+              ("<up>" . corfu-previous)
+              ("C-p" . corfu-previous)
+              ("M-TAB" . corfu-complete)
+              ("M-h" . corfu-popupinfo-toggle)
+              ("M-d" . corfu-popupinfo-toggle)
+              ("M-n" . corfu-popupinfo-scroll-up)
+              ("M-p" . corfu-popupinfo-scroll-down)
+              ("<escape>" . corfu-quit))
   :config
-  ;; `company-mode-map' already remaps `completion-at-point' to Company.
-  (keymap-set company-mode-map "M-<escape>" #'company-manual-begin))
+  (keymap-set corfu-mode-map "M-<escape>" #'completion-at-point)
+  (with-eval-after-load 'corfu-auto
+    (advice-add 'corfu-auto--complete-deferred :around
+                #'my/corfu-auto-non-essential)))
+
+(use-package corfu-popupinfo
+  :ensure nil
+  :after corfu
+  :demand t
+  :custom
+  (corfu-popupinfo-delay nil)
+  (corfu-popupinfo-hide t)
+  (corfu-popupinfo-max-height 15)
+  (corfu-popupinfo-max-width 70)
+  :config
+  (corfu-popupinfo-mode 1))
+
+(use-package corfu-history
+  :ensure nil
+  :after corfu
+  :demand t
+  :config
+  (corfu-history-mode 1))
 
 (use-package cape
   :if (or (locate-library "cape") use-package-always-ensure)
-  :after company
+  :after corfu
   :demand t
   :custom
   (cape-dabbrev-buffer-function #'current-buffer)

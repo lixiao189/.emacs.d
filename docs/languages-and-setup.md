@@ -49,10 +49,10 @@ LSP Mode 把语言服务器诊断交给 Flymake。图形窗口在右 fringe 显�
 
 ### 补全
 
-- `prog-mode`、`shell-mode`、`eshell-mode` 和 `conf-mode` 使用 Company，候选窗口采用 Emacs 原生 overlay 浮窗（`company-pseudo-tooltip-frontend`），在图形窗口和终端下均可用，样式对齐 VS Code 的建议控件（[VS Code 快速建议默认值](https://code.visualstudio.com/docs/editing/intellisense#_settings)）。LSP 补全缓冲区在停顿 10 ms、前缀达到一个字符后查询，触发串可跳过字符阈值，等待期间仍可继续输入；普通缓冲区用 0.25 秒和两个字符。也可用 `Option+Esc` 或 `Ctrl+Option+I` 手动调用补全。
-- 首个候选默认选中，`TAB` 或 `RET` 确认，`↓`、`↑`、`C-n`、`C-p` 循环切换，`Escape` 关闭。候选文档不自动弹出：`Option+H` 看选中候选的文档，`Cmd+K Cmd+I` 看光标处符号。候选图标来自 `nerd-icons`。LSP 片段由 Yasnippet 展开，占位符用 `TAB` 跳转；服务器延迟提供的附加编辑可能在确认后异步应用。
+- `prog-mode`、`shell-mode`、`eshell-mode` 和 `conf-mode` 使用 Corfu，候选窗口采用独立 child frame（不截断行号栏，GUI 与 Emacs 31 终端下均可用），样式对齐 VS Code 的建议控件（[VS Code 快速建议默认值](https://code.visualstudio.com/docs/editing/intellisense#_settings)）。LSP 补全缓冲区在停顿 10 ms、前缀达到一个字符后异步查询，触发串可跳过字符阈值，等待期间仍可继续输入；普通缓冲区用 0.25 秒和两个字符。也可用 `Option+Esc` 或 `Ctrl+Option+I` 手动调用补全。
+- 首个候选默认选中，`TAB` 或 `RET` 确认，`↓`、`↑`、`C-n`、`C-p` 循环切换，`Escape` 关闭。候选文档不自动弹出：`Option+H` / `Option+D` 切换选中候选的文档弹窗，`Cmd+K Cmd+I` 看光标处符号。LSP 片段由 Yasnippet 展开，占位符用 `TAB` 跳转；服务器延迟提供的附加编辑可能在确认后异步应用。
 - Cape 提供文件、当前缓冲区的单词和语言关键字。缓冲区超过 102,400 个字符时，单词补全只扫描光标前后各约 20,480 个字符，有待处理的按键时跳过扫描；`M-x cape-dabbrev` 可显式扫描全缓冲区。
-- Company 缓冲区局部启用 `completion-ignore-case`。安装 Orderless 时，LSP 候选可用文字、前缀、首字母和 flex 匹配，例如用 `wid` 匹配 `Widget`。完整按键见[快捷键参考](keybindings.md#代码补全)。
+- Corfu 缓冲区局部启用 `completion-ignore-case`。安装 Orderless 时，LSP 候选可用文字、前缀、首字母和 flex 匹配，例如用 `wid` 匹配 `Widget`。完整按键见[快捷键参考](keybindings.md#代码补全)。
 
 ### 代码折叠
 
@@ -80,7 +80,7 @@ LSP Mode 默认关闭按键触发的服务器格式化、保存前编辑和保�
 | 带包 GUI | 0.571 | 0.751 | 1 |
 | 空 `elpa/` TTY，禁止网络 | 0.195 | 0.293 | 1 |
 
-启动探针结束时 LSP Mode、Company、Cape、Yasnippet、Magit、Vterm、Treemacs、Dashboard、Consult 和 Apheleia 仍处于延迟加载状态；Orderless 随 Vertico、`nerd-icons` 可随 Doom Modeline 在 `after-init-hook` 载入。空包启动验证了内置主题回退、空包目录和 `.gz`、TRAMP 文件名处理器。用 `*Messages*` 中的 `Emacs startup` 行查看本机数据；GUI、字体和首次编译成本随环境变化。
+启动探针结束时 LSP Mode、Corfu、Cape、Yasnippet、Magit、Vterm、Treemacs、Dashboard、Consult 和 Apheleia 仍处于延迟加载状态；Orderless 随 Vertico、`nerd-icons` 可随 Doom Modeline 在 `after-init-hook` 载入。空包启动验证了内置主题回退、空包目录和 `.gz`、TRAMP 文件名处理器。用 `*Messages*` 中的 `Emacs startup` 行查看本机数据；GUI、字体和首次编译成本随环境变化。
 
 ## 常见问题
 

@@ -17,7 +17,7 @@
 | `lisp/init-editor.el` | VS Code 风格 Cmd 键位、`Cmd+K` 前缀、Cmd+鼠标左键跳转定义、Which-Key、Repeat、EditorConfig 和 Avy |
 | `lisp/init-completion.el` | 按顺序装配 minibuffer 与缓冲区补全 |
 | `lisp/init-minibuffer.el` | minibuffer 搜索、匹配与候选操作 |
-| `lisp/init-buffer-completion.el` | Company、Cape、Yasnippet 和 LSP CAPF 的缓冲区补全 |
+| `lisp/init-buffer-completion.el` | Corfu、Cape、Yasnippet 和 LSP CAPF 的缓冲区补全 |
 | `lisp/init-tools.el` | Vterm、Treemacs、Dired 图标、Diff-hl、Magit 和 Project |
 | `lisp/init-treesit.el` | 语法版本、可用性检测、安装与状态命令、主模式回退 |
 | `lisp/init-dev.el` | 开发模块入口、Flymake、Eldoc、多语言格式化与编译 |
@@ -46,16 +46,16 @@ flowchart LR
     D[开发模块] -. 按需加载 .-> L[LSP Mode]
     L --> C[completion-at-point-functions]
     B --> C
-    C --> U[Company]
+    C --> U[Corfu]
 ```
 
-LSP Mode 提供原生 CAPF，`lsp-completion-provider` 为 `:none`，Company 只保留 `company-capf` 一个后端，Cape 提供本地回退。CAPF 保持独占（不设 `:exclusive no`）：非独占会让 `completion--capf-wrapper` 在每次取数据时探测补全表，重复请求服务器并使 `:exit-function` 使用的 marker 失效。自动候选查询由 `my/lsp-company-capf` 经 `lsp-request-async` 异步发起并立即返回，避免慢速语言服务器（如 Python pyright 或返回 `isIncomplete` 的会话）在 `post-command-hook` 中阻塞输入；弹窗已打开时先按本地已有候选过滤，待服务器异步回包后再无缝刷新。不自动查询候选文档，文档由 `M-h` 与 `Cmd+K Cmd+I` 显式查看。LSP 缓冲区用 0.01 秒和 1 字符阈值，普通缓冲区用 0.25 秒和 2 字符阈值，缓冲区局部 `completion-ignore-case` 为 `t`。
+LSP Mode 提供原生 CAPF，`lsp-completion-provider` 为 `:none`，Corfu 直接消费标准 CAPF，Cape 提供本地回退。CAPF 保持独占（不设 `:exclusive no`）：非独占会让 `completion--capf-wrapper` 在每次取数据时探测补全表，重复请求服务器并使 `:exit-function` 使用的 marker 失效。自动候选查询由 `my/lsp-corfu-capf` 经 `lsp-request-async` 异步发起并立即返回（`corfu-auto--complete-deferred` 绑定 `non-essential` 为 `t` 区分自动与手动触发），避免慢速语言服务器（如 Python pyright 或返回 `isIncomplete` 的会话）在 `post-command-hook` 中阻塞输入；弹窗已打开时先按本地已有候选过滤，待服务器异步回包后再无缝刷新。不自动查询候选文档，文档由 `M-h`/`M-d`（`corfu-popupinfo-toggle`）与 `Cmd+K Cmd+I` 显式查看。LSP 缓冲区用 0.01 秒和 1 字符阈值，普通缓冲区用 0.25 秒和 2 字符阈值，缓冲区局部 `completion-ignore-case` 为 `t`。
 
-Company 窗口使用 Emacs 原生 overlay 浮窗 `company-pseudo-tooltip-frontend`（避免 macOS 下 child frame 每次更新触发 AppKit `NSWindow` 重排阻塞输入，且在终端中同样可用），`company-selection-default` 为 `0`、`company-abort-on-unique-match` 与 `company-require-match` 为 `nil`，对齐 VS Code 的预选与不强制匹配。`tab-always-indent` 为 `t`：`TAB` 只缩进，不主动弹出补全（弹窗已打开时仍由 `company-active-map` 接受候选）。lsp-mode 通过向前扫描两个字符判断“由触发字符发起”，于是 `print("x")` 后再输入 `)` 会把跳过 `)` 后看到的字符串引号误当成触发字符；`my/lsp-company-capf` 仅在触发字符确实紧邻 point 时才保留该标记，空前缀的关键词列表因此不再弹出。`cape-dabbrev-buffer-function` 为 `#'current-buffer`，大缓冲区的扫描窗口用带标签的 `with-restriction`，确保 Emacs 内部的 `widen` 无法解除边界。
+Corfu 使用独立 child frame 渲染浮窗（不会像 overlay 浮窗那样截断 `display-line-numbers-mode` 行号栏，且在 macOS / Emacs 31 下具备参数 diff、几何缓存、`set-frame-size-and-position-pixelwise` 原子定位、0 秒延迟隐藏与原生 TTY child frame 支持），`corfu-preselect` 为 `'first`、`corfu-preview-current` 为 `nil`、`corfu-on-exact-match` 为 `'show`，对齐 VS Code 的预选与不自动插入。`tab-always-indent` 为 `t`：`TAB` 只缩进，不主动弹出补全（弹窗已打开时仍由 `corfu-map` 接受候选）。lsp-mode 通过向前扫描两个字符判断“由触发字符发起”，于是 `print("x")` 后再输入 `)` 会把跳过 `)` 后看到的字符串引号误当成触发字符；`my/lsp-corfu-capf` 仅在触发字符确实紧邻 point 时才保留该标记，空前缀的关键词列表因此不再弹出。`cape-dabbrev-buffer-function` 为 `#'current-buffer`，大缓冲区的扫描窗口用带标签的 `with-restriction`，确保 Emacs 内部的 `widen` 无法解除边界。
 
 ## 语言服务与格式化
 
-LSP 在支持的本地源码缓冲区按需启动，关闭 IO 日志、文件监听、文档链接、文档颜色、按键触发格式化、缩进接管、LSP 折叠、保存前编辑和保存时格式化，避免空闲与每次改动反复查询服务器。`LSP_USE_PLISTS` 由 `early-init.el` 设为 `"true"`，`lsp-protocol` 在字节编译时读取它，值必须与 lsp 包的编译方式一致：改动它须删除 `elpa/lsp-mode-*`、由经过 `early-init.el` 的会话重装，并清空 `eln-cache` 与 `var/eln-cache`。`tests/lsp-company-test.el` 不加载 `early-init.el`，因此自行设置同一变量。
+LSP 在支持的本地源码缓冲区按需启动，关闭 IO 日志、文件监听、文档链接、文档颜色、按键触发格式化、缩进接管、LSP 折叠、保存前编辑和保存时格式化，避免空闲与每次改动反复查询服务器。`LSP_USE_PLISTS` 由 `early-init.el` 设为 `"true"`，`lsp-protocol` 在字节编译时读取它，值必须与 lsp 包的编译方式一致：改动它须删除 `elpa/lsp-mode-*`、由经过 `early-init.el` 的会话重装，并清空 `eln-cache` 与 `var/eln-cache`。`tests/lsp-corfu-test.el` 不加载 `early-init.el`，因此自行设置同一变量。
 
 Go 启用 Apheleia 时由缓冲区局部 `before-save-hook` 在内存中同步格式化，随正常保存单次写盘，并移除 `apheleia-format-after-save` 以避免竞争。保存时自动格式化默认关闭（不在 `prog-mode` 挂 `apheleia-mode`），`my/format-buffer` 用 `locate-library` 加 `(require 'apheleia nil t)` 惰性加载。Rust `rustfmt` 通过离线 Cargo metadata 读取 crate 的有效 edition，涵盖 workspace 继承；只有找不到父目录 `Cargo.toml` 时用 `2024`。
 

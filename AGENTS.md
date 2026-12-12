@@ -13,7 +13,7 @@
 | `lisp/init-editor.el` | VS Code 风格 Cmd 键位、`Cmd+K` 前缀、Cmd+鼠标左键跳转定义、Which-Key、Repeat、EditorConfig 和 Avy |
 | `lisp/init-completion.el` | 按顺序装配 minibuffer 与缓冲区补全 |
 | `lisp/init-minibuffer.el` | minibuffer 搜索、匹配与候选操作 |
-| `lisp/init-buffer-completion.el` | Company、Cape、Yasnippet 和 LSP CAPF 的缓冲区补全 |
+| `lisp/init-buffer-completion.el` | Corfu、Cape、Yasnippet 和 LSP CAPF 的缓冲区补全 |
 | `lisp/init-tools.el` | Vterm、Treemacs、Dired 图标、Diff-hl、Magit 和 Project |
 | `lisp/init-treesit.el` | 语法版本、可用性检测、安装与状态命令、主模式回退 |
 | `lisp/init-dev.el` | 开发模块入口、Flymake、Eldoc、多语言格式化与编译 |

@@ -3,7 +3,7 @@
 ;;; Commentary:
 
 ;; LSP Mode is the language-server client for C, C++, Python, Go and Rust.
-;; `lsp-completion-provider' is `:none', so Company consumes the native Capf and
+;; `lsp-completion-provider' is `:none', so Corfu consumes the native Capf and
 ;; Flymake and xref keep their built-in defaults.
 ;;
 ;; Servers start only for local source buffers up to two megabytes; a missing
@@ -153,7 +153,7 @@
         lsp-client-packages '(lsp-clangd lsp-go lsp-rust lsp-pylsp lsp-pyright)
         lsp-session-file (expand-file-name "var/lsp-session-v1" user-emacs-directory)
         lsp-request-while-no-input-may-block nil ; candidates never block input
-        lsp-completion-provider :none       ; Company reads the native CAPF
+        lsp-completion-provider :none       ; Corfu reads the native CAPF
         lsp-diagnostics-provider :flymake   ; Flymake, never Flycheck
         lsp-enable-on-type-formatting nil   ; no on-type edits (RET between braces)
         lsp-enable-indentation nil          ; keep native indentation; format explicitly

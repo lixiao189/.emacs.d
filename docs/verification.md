@@ -91,10 +91,10 @@ cp -R lisp "$empty_dir/"
 
 ### ERT 回归
 
-使用目标 Emacs、仓库的 ELPA 包与 Python 3。从仓库根目录运行以下命令。`tests/lsp-company-test.el` 里的真实 C++ 用例需要可用的 `clangd` 和 C、C++ Tree-sitter 语法库。
+使用目标 Emacs、仓库的 ELPA 包与 Python 3。从仓库根目录运行以下命令。`tests/lsp-corfu-test.el` 里的真实 C++ 用例需要可用的 `clangd` 和 C、C++ Tree-sitter 语法库。
 
 ```sh
-emacs -Q --batch -l tests/lsp-company-test.el -f ert-run-tests-batch-and-exit
+emacs -Q --batch -l tests/lsp-corfu-test.el -f ert-run-tests-batch-and-exit
 emacs -Q --batch -l tests/completion-fallback-test.el -f ert-run-tests-batch-and-exit
 emacs -Q --batch -l tests/gc-idle-test.el -f ert-run-tests-batch-and-exit
 emacs -Q --batch -l tests/cmd-w-test.el -f ert-run-tests-batch-and-exit
@@ -132,7 +132,7 @@ env -u EMACS_BOOTSTRAP emacs -nw --init-directory "$PWD" --eval \
              (lambda ()
                (message "Deferred features loaded: %S"
                         (seq-filter (lambda (feature)
-                                      (memq feature (quote (lsp-mode lsp-completion lsp-pyright company company-capf cape yasnippet magit vterm treemacs dashboard consult consult-lsp apheleia))))
+                                      (memq feature (quote (lsp-mode lsp-completion lsp-pyright corfu corfu-auto cape yasnippet magit vterm treemacs dashboard consult consult-lsp apheleia))))
                                     features)))
              95)'
 ```
@@ -141,7 +141,7 @@ GUI 复测时去掉 `-nw`。上述命令带有 `--eval` 参数且不访问项目
 
 ### 补全与语言服务回归（真实按键）
 
-确认 LSP 管理的缓冲区使用原生 CAPF（`lsp-completion-provider` 为 `:none`）。用 `M-: (list company-backends company-idle-delay company-minimum-prefix-length)` 查看当前缓冲区设置：LSP 补全启用时返回 `((company-capf) 0.01 1)`，普通缓冲区返回 `((company-capf) 0.25 2)`；关闭 LSP 补全后应恢复原局部设置。用 `M-: company-frontends` 与 `M-: company-format-margin-function` 核对补全窗口使用 `company-pseudo-tooltip-frontend` 且没有图标列（`nil`，候选文本从行首开始）。用 `M-: completion-at-point-functions` 核对只有一个 LSP 候选源且其余 CAPF 保留。空候选、关闭语言服务与缺包场景应保留本地补全。
+确认 LSP 管理的缓冲区使用原生 CAPF（`lsp-completion-provider` 为 `:none`）。用 `M-: (list corfu-auto-delay corfu-auto-prefix corfu-popupinfo-delay)` 查看当前缓冲区设置：LSP 补全启用时返回 `(0.01 1 nil)`，普通缓冲区返回 `(0.25 2 nil)`；关闭 LSP 补全后应恢复原局部设置。用 `M-: corfu-margin-formatters` 核对没有图标列（`nil`，候选文本从行首开始），并确认弹窗出现时左侧 `display-line-numbers-mode` 行号栏完整显示。用 `M-: completion-at-point-functions` 核对只有一个 LSP 候选源且其余 CAPF 保留。空候选、关闭语言服务与缺包场景应保留本地补全。
 
 用 `tests/mock-completion-lsp.py --delay 0.3 --resolve ok --resolve-delay 0.3 --scenario incomplete --honor-cancel --log <新路径>` 作为临时 clangd 联系命令，每次使用独立日志。对照已有弹窗与尚未弹窗的场景，从外部 TTY 或 NS 实际注入按键，待日志确认发出 `textDocument/completion` 后发送下一键。记录写入按键到文本插入、命令结束和候选出现的独立耗时，确认新键在服务器回包前写入、最终文本完整、协议中有取消、浏览候选期间没有 `completionItem/resolve`。停下来时确认候选出现，再手动用 `M-h` 验证文档查询。用 `revision` 场景核对菜单打开后服务器更换候选的行为。
 
@@ -169,7 +169,7 @@ GUI 复测时去掉 `-nw`。上述命令带有 `--eval` 参数且不访问项目
 - 在 Python（pyright/basedpyright）缓冲区于 `print("x")` 之后输入 `)`，确认不弹出关键词补全菜单；在没有任何单词前缀的位置单独按 `TAB`，确认只做缩进、不弹出补全；而输入 `obj.`、`obj[` 等触发字符后仍会弹出补全。
 - 在服务器提供 `Widget` 时，输入小写 `wid` 应能匹配。用 `M-: (list (local-variable-p 'completion-ignore-case) completion-ignore-case)` 核对当前缓冲区的局部设置，期望为 `(t t)`。Orderless 默认还会对全小写输入应用智能大小写。
 - 确认 LSP 片段由 yasnippet 展开：选择 `Widget(std::string)` 这类带参数的候选，占位符跳转用 `TAB`。
-- 确认本地回退：在 clangd 完全不接管的位置（如注释后的普通单词前缀）仍能获得 `cape-dabbrev`/`cape-keyword` 候选；`cape-dabbrev` 只扫描当前缓冲区，并在 `(input-pending-p)` 为真时跳过，不阻塞待处理按键。服务器接管但返回空列表时，Company 不显示候选窗口，与 VS Code 一致。
+- 确认本地回退：在 clangd 完全不接管的位置（如注释后的普通单词前缀）仍能获得 `cape-dabbrev`/`cape-keyword` 候选；`cape-dabbrev` 只扫描当前缓冲区，并在 `(input-pending-p)` 为真时跳过，不阻塞待处理按键。服务器接管但返回空列表时，Corfu 不显示候选窗口，与 VS Code 一致。
 - 用包含可格式化内容的本地源码复测。未开 `apheleia-mode` 时保存 C/C++/Python/Go/Rust 文件，确认保存过程没有重新格式化。再在未缩窄的本地 Go 源码缓冲区开启 `apheleia-mode`，确认缓冲区局部 `before-save-hook` 调用了可用的 Go 格式化器，格式化结果随正常保存写盘一次。
 - 在 Rust workspace 成员中格式化，确认 `rustfmt` 使用离线 Cargo metadata 解析出的 edition。
 - 绑定变更后按 [`keybindings.md`](keybindings.md) 抽查 `Cmd` 键、`Cmd+K` 前缀与 Cmd+鼠标左键跳转。

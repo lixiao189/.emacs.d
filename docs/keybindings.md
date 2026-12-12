@@ -100,18 +100,18 @@ Centaur Tabs 在编辑分屏顶部显示已打开的文件和 `Cmd+N` 创建的 
 
 ## 代码补全
 
-LSP 补全缓冲区输入一个字符并停顿 10 ms 后查询，服务端触发串可跳过字符阈值；服务器回复较慢时可继续输入打断查询。普通缓冲区使用 0.25 秒和两个字符的阈值。候选窗口是 Company 的原生 overlay 浮窗，对齐 VS Code：第一个候选默认选中，输入时不把选中候选写入缓冲区。
+LSP 补全缓冲区输入一个字符并停顿 10 ms 后异步查询，服务端触发串可跳过字符阈值；服务器回复较慢时可继续输入，绝不阻塞按键。普通缓冲区使用 0.25 秒和两个字符的阈值。候选窗口是 Corfu 的原生 child frame 浮窗（不遮挡行号栏，GUI 与 Emacs 31 终端均可用），对齐 VS Code：第一个候选默认选中，输入时不把选中候选写入缓冲区。
 
 | 键 | 操作 |
 | --- | --- |
-| `Option+Esc` | 启用 Company 时手动请求补全（`company-manual-begin`） |
-| `Option+Tab`、`Ctrl+Option+I` | 调用原生补全；弹窗内的 `Option+Tab` 先补全公共部分，再次按下接受候选（`company-complete`） |
+| `Option+Esc` | 启用 Corfu 时手动请求补全（`completion-at-point`） |
+| `Option+Tab`、`Ctrl+Option+I` | 调用原生补全；弹窗内的 `Option+Tab` 执行 `corfu-complete` |
 | `TAB`、`RET` | 弹窗打开时接受选中的候选 |
 | `↓`、`↑`、`C-n`、`C-p` | 循环切换候选，到达末尾后回到开头 |
-| `Option+H` | 在 `*company-documentation*` 中查看选中候选的文档 |
+| `Option+H`、`Option+D` | 切换选中候选的文档弹窗（`corfu-popupinfo-toggle`），`Option+N`/`Option+P` 滚动 |
 | `Escape`、`C-g` | 关闭补全弹窗 |
 
-候选文档不随选择自动弹出，用 `Option+H`（`*company-documentation*`）或 `Cmd+K Cmd+I`（`eldoc-box-help-at-point`）查看；LSP 缓冲区也可用 `C-c c h`。`TAB` 绑定到 `indent-for-tab-command` 的模式中只做缩进（`tab-always-indent` 为 `t`），不会主动弹出补全；补全由输入停顿、服务端触发字符或 `Option+Tab` 触发，弹窗打开后 `TAB` 才接受当前候选。yasnippet 片段占位符（含 LSP snippet）中 `TAB` 跳到下一个字段。
+候选文档不随选择自动弹出，用 `Option+H` / `Option+D`（`corfu-popupinfo-toggle`）或 `Cmd+K Cmd+I`（`eldoc-box-help-at-point`）查看；LSP 缓冲区也可用 `C-c c h`。`TAB` 绑定到 `indent-for-tab-command` 的模式中只做缩进（`tab-always-indent` 为 `t`），不会主动弹出补全；补全由输入停顿、服务端触发字符或 `Option+Tab` 触发，弹窗打开后 `TAB` 才接受当前候选。yasnippet 片段占位符（含 LSP snippet）中 `TAB` 跳到下一个字段。
 
 ## 代码折叠
 
