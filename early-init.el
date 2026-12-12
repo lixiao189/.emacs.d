@@ -34,8 +34,8 @@
                      (cursor-type . (bar . 2))
                      (ns-transparent-titlebar . t)
                      (ns-appearance . dark)
-                     (background-color . "#1a1b26")
-                     (foreground-color . "#c0caf5")))
+                     (background-color . "#292A30")
+                     (foreground-color . "#FFFFFF")))
   (setf (alist-get (car parameter) default-frame-alist) (cdr parameter)))
 
 ;; Set the first GUI frame's size after Emacs processes -geometry.

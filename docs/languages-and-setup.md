@@ -92,7 +92,7 @@ LSP Mode 默认关闭按键触发的服务器格式化、保存前编辑和保�
 
 ## 常见问题
 
-- **主题或插件快捷键不可用**。缺少 `doom-themes` 时使用 `modus-vivendi-tinted`。运行 `M-x my/bootstrap-packages`，等待安装完成后重启。图标显示为空框时检查 Nerd Font 是否已安装，参见下两条。
+- **主题或插件快捷键不可用**。默认使用 Xcode 深色主题（`doom-xcode`），缺少 `doom-themes` 时使用 `modus-vivendi-tinted`。运行 `M-x my/bootstrap-packages`，等待安装完成后重启。图标显示为空框时检查 Nerd Font 是否已安装，参见下两条。
 - **图标只显示左半边或被右侧裁切**。图标码位被映射到编程字体（0.6 em 步进宽度），字形墨迹超出步进宽度后被 Emacs 裁切。`my/setup-fonts` 在每个图形 frame 上把 `my/nerd-icon-char-ranges`（私用区码位）前置映射到 `Symbols Nerd Font Mono`，并将 `nerd-icons-font-family` 指向该字体。用 `M-: (find-font (font-spec :family "Symbols Nerd Font Mono"))` 确认字体存在。修改字体后重启，daemon 会话需要新 frame 才应用映射。
 - **图标字体首次自动下载**。交互式会话在初次设置或新建图形 frame 时，若 `Symbols Nerd Font Mono` 缺失且 `nerd-icons` 已安装，`my/ensure-nerd-icon-font` 会调用 `nerd-icons-install-fonts` 下载到 `~/Library/Fonts`，每个会话最多尝试一次，成功后重新应用字体设置。下载出错时在 `*Messages*` 中记录 `Nerd Font install skipped: ...` 并继续启动；当前进程仍找不到新字体时重启 Emacs。
 - **文件进入传统模式或 `prog-mode`**。运行 `M-x my/treesit-status` 检查语法库。Markdown 同时需要 `markdown` 和 `markdown-inline`，否则使用 `text-mode`。超出 `treesit-max-buffer-size` 的缓冲区也会回退。Emacs 在适用的语法自动安装路径上采用询问策略。

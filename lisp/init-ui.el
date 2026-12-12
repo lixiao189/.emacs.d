@@ -89,20 +89,20 @@ network are logged instead of signalled."
   :if (or (locate-library "doom-themes") use-package-always-ensure)
   :demand t
   :config
-  (load-theme 'doom-tokyo-night t)
+  (load-theme 'doom-xcode t)
   (doom-themes-visual-bell-config)
-  (custom-theme-set-faces 'doom-tokyo-night
-   '(tab-bar ((t (:background "#1a1b26" :foreground "#c0caf5"
-                  :box (:line-width (2 . 4) :color "#1a1b26")))) t)
-   '(tab-bar-tab ((t (:background "#292e42" :foreground "#c0caf5" :weight semi-bold
-                      :box (:line-width (6 . 4) :color "#292e42")))) t)
-   '(tab-bar-tab-inactive ((t (:background "#1a1b26" :foreground "#a9b1d6" :weight normal
-                               :box (:line-width (6 . 4) :color "#1a1b26")))) t)
+  (custom-theme-set-faces 'doom-xcode
+   '(tab-bar ((t (:background "#252629" :foreground "#FFFFFF"
+                  :box (:line-width (2 . 4) :color "#252629")))) t)
+   '(tab-bar-tab ((t (:background "#292A30" :foreground "#FFFFFF" :weight semi-bold
+                      :box (:line-width (6 . 4) :color "#292A30")))) t)
+   '(tab-bar-tab-inactive ((t (:background "#252629" :foreground "#969896" :weight normal
+                               :box (:line-width (6 . 4) :color "#252629")))) t)
    '(centaur-tabs-selected-modified ((t (:inherit centaur-tabs-selected))))
    '(centaur-tabs-unselected-modified ((t (:inherit centaur-tabs-unselected))))
-   '(centaur-tabs-active-bar-face ((t (:background "#7aa2f7"))))))
+   '(centaur-tabs-active-bar-face ((t (:background "#5DD8FF"))))))
 
-(unless (memq 'doom-tokyo-night custom-enabled-themes)
+(unless (memq 'doom-xcode custom-enabled-themes)
   (load-theme 'modus-vivendi-tinted t))
 
 (my/setup-fonts)
