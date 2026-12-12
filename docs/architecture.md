@@ -27,9 +27,9 @@
 
 `my/restore-file-name-handlers` 挂在 `after-init-hook` 深度 `-99`：它合并启动期间新增的处理器，在 `recentf` 和命令行文件处理之前恢复 `.gz` 与 TRAMP 支持。这个顺序不能改动。
 
-常规启动须离线可用。第三方包用 `locate-library` 或显式 bootstrap 条件防护，缺包时保留内置 `modus-vivendi-tinted` 与基本编辑能力。安装由 `M-x my/bootstrap-packages` 显式触发并刷新 quickstart，或在安装会话设置 `EMACS_BOOTSTRAP=1`，完成后运行 `M-x my/update-package-quickstart`；普通启动取消该环境变量。
+常规启动须离线可用。第三方包用 `locate-library` 或显式 bootstrap 条件防护，缺包时保留内置 `modus-vivendi-tinted` 与基本编辑能力。常规启动直接调用 Emacs 31 预加载的 `package-activate-all` 加载 `package-quickstart`（缺失时自动回退到扫描 `elpa/`），不加载 `package.el` 及其网络栈；仅在设置 `EMACS_BOOTSTRAP=1` 或显式调用 `M-x my/bootstrap-packages`、`M-x my/update-package-quickstart` 时按需 `(require 'package)`。安装完成后运行 `M-x my/update-package-quickstart`，普通启动取消该环境变量。
 
-`use-package-always-defer` 保持 `t`。新增包通过命令、绑定或实际使用场景的 hook 加载，避免把功能带入冷启动。
+`use-package-always-defer` 保持 `t`。新增包通过命令、绑定或实际使用场景的 hook 加载，避免把功能带入冷启动。非首帧必需的基础服务与辅助模式（`global-auto-revert-mode`、`global-so-long-mode`、`savehist-mode`、`save-place-mode`、`editorconfig-mode`、`which-key-mode`、`repeat-mode`、`vertico-mode`、`marginalia-mode`）通过首次 `find-file-noselect` / minibuffer 触发或 `emacs-startup-hook` 后的短空闲计时器延迟启用；`recentf-auto-cleanup` 设为 `'never`，避免启动期同步检查历史文件路径。
 
 ## 垃圾回收
 
@@ -71,7 +71,7 @@ Go 启用 Apheleia 时由缓冲区局部 `before-save-hook` 在内存中同步�
 
 缓冲区可见性由一条统一取舍决定：内部状态不 kill，只在入口处隐藏。`my/internal-buffer-names`（`init-editor`）标记 `Cmd+W` 永不关闭的日志缓存，`init-minibuffer` 把同一批名称加上 `*dashboard*`、`*lsp-*`、`*apheleia-*`、rust-analyzer 与原生编译日志写进 `consult-buffer-filter`，因此 `C-x b` 只列编辑器与工具缓冲区；这些名字仍可从 Consult 的 hidden-buffer 源（`< SPC`）和 `C-x C-b` 取回，`*Messages*`、`*Warnings*` 的历史与包状态不会被 kill 掉。Centaur Tabs 的可见标签另由 `my/editor-buffer-p`（`init-ui`）限定为文件与 `untitled` 缓冲区。
 
-Tree-sitter 按 `treesit-language-available-p` 检查每个模式的全部语法库，再写入 `treesit-enabled-modes`；保留缺库和超大缓冲区回退，以及 Markdown 双语法检查。
+Tree-sitter 按 `treesit-language-available-p` 检查每个模式的全部语法库，再写入 `treesit-enabled-modes`；该初始化通过 `my/treesit-ensure-initialized` 延迟至首次 `set-auto-mode`、Markdown/状态/安装命令或启动后空闲时执行，避免冷启动同步加载语法动态库；保留缺库和超大缓冲区回退，以及 Markdown 双语法检查。
 
 ## 验证
 

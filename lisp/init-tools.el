@@ -2,8 +2,9 @@
 
 ;;; Code:
 
-(require 'use-package)
-(require 'cl-lib)
+(eval-when-compile
+  (require 'use-package)
+  (require 'cl-lib))
 
 (defvar vterm-buffer-name)
 (declare-function vterm-send-escape "vterm" ())

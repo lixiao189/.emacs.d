@@ -10,7 +10,7 @@
 ;;; Code:
 
 (require 'seq)
-(require 'use-package)
+(eval-when-compile (require 'use-package))
 
 (declare-function apheleia-format-buffer "apheleia" (&optional callback))
 (declare-function avy-goto-char-timer "avy" (&optional arg))
@@ -579,9 +579,31 @@ tab keeps its buffers alive, like closing a split does."
   ;; fontification cost; keep keyboard folding without drawing margin arrows.
   (hs-show-indicators nil))
 
+(defvar my--editorconfig-enabled nil)
+
+(defun my/enable-editorconfig (&rest _)
+  "Enable `editorconfig-mode' on the first file open or idle."
+  (unless my--editorconfig-enabled
+    (setq my--editorconfig-enabled t)
+    (advice-remove 'find-file-noselect #'my/enable-editorconfig)
+    (editorconfig-mode 1)))
+
+(defun my/enable-deferred-editor-modes ()
+  "Enable non-first-frame editor minor modes shortly after startup."
+  (which-key-mode 1)
+  (repeat-mode 1)
+  (my/enable-editorconfig))
+
+(defun my/schedule-deferred-editor-modes ()
+  "Schedule deferred editor minor modes once Emacs is idle."
+  (run-with-idle-timer 0.3 nil #'my/enable-deferred-editor-modes))
+
+(add-hook 'emacs-startup-hook #'my/schedule-deferred-editor-modes)
+(advice-add 'find-file-noselect :before #'my/enable-editorconfig)
+
 (use-package which-key
   :ensure nil
-  :hook (after-init . which-key-mode)
+  :commands which-key-mode
   :init (setq which-key-idle-delay 0.4)
   :config
   (which-key-add-key-based-replacements
@@ -594,11 +616,11 @@ tab keeps its buffers alive, like closing a split does."
 
 (use-package repeat
   :ensure nil
-  :hook (after-init . repeat-mode))
+  :commands repeat-mode)
 
 (use-package editorconfig
   :ensure nil
-  :hook (after-init . editorconfig-mode))
+  :commands editorconfig-mode)
 
 (use-package avy
   :if (or (locate-library "avy") use-package-always-ensure)

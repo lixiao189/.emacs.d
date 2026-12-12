@@ -3,8 +3,16 @@
 (require 'seq)
 
 (defvar recentf-exclude)
+(defvar recentf-auto-cleanup)
+(defvar package-archives)
+(defvar package-archive-priorities)
+(defvar package--initialized)
+(declare-function package-refresh-contents "package" (&optional async))
+(declare-function package-install "package" (pkg &optional dont-select))
+(declare-function package-quickstart-refresh "package" ())
 (defvar my--gc-idle-timer nil)
 (defvar my--minibuffer-gc-thresholds nil)
+(defvar my--deferred-editor-services-enabled nil)
 
 ;; Adaptive idle collection (the Garbage Collector Magic Hack idea): wait a
 ;; multiple of the last measured collection, so a cheap one stays frequent and
@@ -117,23 +125,30 @@ configuration cannot stop idle collection; an armed one is left alone because
       confirm-kill-processes nil
       global-auto-revert-non-file-buffers t
       recentf-max-saved-items 100
+      recentf-auto-cleanup 'never
       blink-matching-paren nil
       show-paren-delay 0.1)
 (setq-default tab-width 4
               indent-tabs-mode nil
               require-final-newline t)
 
+(defun my/enable-deferred-editor-services (&rest _)
+  "Enable non-first-frame editor services on first file open or idle."
+  (unless my--deferred-editor-services-enabled
+    (setq my--deferred-editor-services-enabled t)
+    (advice-remove 'find-file-noselect #'my/enable-deferred-editor-services)
+    (global-auto-revert-mode 1)
+    (global-so-long-mode 1)
+    (savehist-mode 1)
+    (save-place-mode 1)))
+
 (defun my/enable-editor-services ()
-  "Enable editor services after init and keep internal paths out of recentf."
+  "Enable startup editor services and schedule the rest."
   (when (featurep 'no-littering)
     (require 'recentf)
     (dolist (directory (list no-littering-var-directory no-littering-etc-directory))
       (add-to-list 'recentf-exclude
                    (concat "\\`" (regexp-quote (file-name-as-directory directory))))))
-  (global-auto-revert-mode 1)
-  (global-so-long-mode 1)
-  (savehist-mode 1)
-  (save-place-mode 1)
   (recentf-mode 1)
   (my/enable-gui-scrolling))
 
@@ -142,14 +157,18 @@ configuration cannot stop idle collection; an armed one is left alone because
   (when (display-graphic-p)
     (pixel-scroll-precision-mode 1)))
 
+(defun my/schedule-deferred-editor-services ()
+  "Schedule deferred editor services shortly after startup."
+  (run-with-idle-timer 0.3 nil #'my/enable-deferred-editor-services))
+
 (add-hook 'after-init-hook #'my/enable-editor-services)
+(add-hook 'emacs-startup-hook #'my/schedule-deferred-editor-services)
 (add-hook 'server-after-make-frame-hook #'my/enable-gui-scrolling)
+(advice-add 'find-file-noselect :before #'my/enable-deferred-editor-services)
 
 (delete-selection-mode 1)
 (show-paren-mode 1)
 (add-hook 'prog-mode-hook #'electric-pair-local-mode)
-
-(require 'package)
 
 (setq package-archives '(("gnu" . "https://elpa.gnu.org/packages/")
                          ("nongnu" . "https://elpa.nongnu.org/nongnu/")
@@ -158,17 +177,26 @@ configuration cannot stop idle collection; an armed one is left alone because
       package-quickstart t
       package-quickstart-file (expand-file-name "var/package-quickstart.el" user-emacs-directory))
 
-(make-directory (file-name-directory package-quickstart-file) t)
-(package-initialize)
-
 (eval-and-compile
   (require 'use-package)
   (setq use-package-always-ensure (and (getenv "EMACS_BOOTSTRAP") t)
         use-package-always-defer t))
 
+;; Regular startup activates installed packages via `package-activate-all'
+;; (preloaded in Emacs 31), avoiding the cost of loading `package.el' and its
+;; network stack unless bootstrapping packages.
+(if use-package-always-ensure
+    (progn
+      (require 'package)
+      (make-directory (file-name-directory package-quickstart-file) t)
+      (package-initialize))
+  (unless (bound-and-true-p package--activated)
+    (package-activate-all)))
+
 (defun my/update-package-quickstart ()
   "Refresh the package quickstart cache."
   (interactive)
+  (require 'package)
   (make-directory (file-name-directory package-quickstart-file) t)
   (package-quickstart-refresh))
 
@@ -184,6 +212,9 @@ configuration cannot stop idle collection; an armed one is left alone because
 (defun my/bootstrap-packages ()
   "Refresh archives, install missing packages and refresh quickstart."
   (interactive)
+  (require 'package)
+  (unless (bound-and-true-p package--initialized)
+    (package-initialize t))
   (package-refresh-contents)
   (let (failed)
     (unwind-protect

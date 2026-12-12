@@ -13,8 +13,9 @@
 
 ;;; Code:
 
-(eval-when-compile (require 'cl-lib))
-(require 'use-package)
+(eval-when-compile
+  (require 'cl-lib)
+  (require 'use-package))
 
 (declare-function yas-reload-all "yasnippet" (&optional no-jit interactive))
 (declare-function cape-dabbrev "cape" (&optional interactive))

@@ -2,7 +2,7 @@
 
 ;;; Code:
 
-(require 'use-package)
+(eval-when-compile (require 'use-package))
 
 (eval-when-compile (when (bound-and-true-p byte-compile-current-file)
                      (require 'orderless nil t)))
@@ -32,9 +32,30 @@ reachable through the hidden-buffer source after `< SPC' and through
      "\\`\\*Async-native-compile-log\\*\\'"
      "\\`\\*native-compile-log\\*\\'")))
 
+(defvar my--minibuffer-completion-enabled nil)
+
+(defun my/enable-minibuffer-completion (&rest _)
+  "Enable Vertico and Marginalia before the first minibuffer prompt or on idle."
+  (unless my--minibuffer-completion-enabled
+    (setq my--minibuffer-completion-enabled t)
+    (advice-remove 'read-from-minibuffer #'my/enable-minibuffer-completion)
+    (advice-remove 'completing-read-default #'my/enable-minibuffer-completion)
+    (when (and (locate-library "vertico") (fboundp 'vertico-mode))
+      (vertico-mode 1))
+    (when (and (locate-library "marginalia") (fboundp 'marginalia-mode))
+      (marginalia-mode 1))))
+
+(defun my/schedule-minibuffer-completion ()
+  "Warm up minibuffer completion shortly after startup."
+  (run-with-idle-timer 0.4 nil #'my/enable-minibuffer-completion))
+
+(add-hook 'emacs-startup-hook #'my/schedule-minibuffer-completion)
+(advice-add 'read-from-minibuffer :before #'my/enable-minibuffer-completion)
+(advice-add 'completing-read-default :before #'my/enable-minibuffer-completion)
+
 (use-package vertico
   :if (or (locate-library "vertico") use-package-always-ensure)
-  :hook (after-init . vertico-mode)
+  :commands vertico-mode
   :custom
   (vertico-count 15)
   (vertico-cycle t)
@@ -74,7 +95,7 @@ reachable through the hidden-buffer source after `< SPC' and through
 
 (use-package marginalia
   :if (or (locate-library "marginalia") use-package-always-ensure)
-  :hook (after-init . marginalia-mode))
+  :commands marginalia-mode)
 
 (use-package nerd-icons-completion
   :if (or (locate-library "nerd-icons-completion") use-package-always-ensure)

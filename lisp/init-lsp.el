@@ -12,7 +12,7 @@
 
 ;;; Code:
 
-(require 'use-package)
+(eval-when-compile (require 'use-package))
 
 (declare-function lsp-deferred "lsp-mode" ())
 (declare-function lsp "lsp-mode" (&optional arg))

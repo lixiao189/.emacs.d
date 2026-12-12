@@ -1,6 +1,6 @@
 ;;; init-dev.el --- C, C++, Python, Go and Rust development -*- lexical-binding: t; -*-
 
-(require 'use-package)
+(eval-when-compile (require 'use-package))
 
 ;; The language-server client, completion provider and Flymake wiring live in
 ;; `init-lsp'; this module keeps the editing, formatting and build entry points.
