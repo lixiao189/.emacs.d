@@ -117,6 +117,7 @@ configuration cannot stop idle collection; an armed one is left alone because
       confirm-kill-processes nil
       global-auto-revert-non-file-buffers t
       recentf-max-saved-items 100
+      blink-matching-paren nil
       show-paren-delay 0.1)
 (setq-default tab-width 4
               indent-tabs-mode nil

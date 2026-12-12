@@ -43,6 +43,8 @@
 (defvar lsp-completion-provider)
 (defvar lsp-diagnostics-provider)
 (defvar lsp-enable-on-type-formatting)
+(defvar lsp-enable-indentation)
+(defvar lsp-enable-folding)
 (defvar lsp-before-save-edits)
 (defvar lsp-format-buffer-on-save)
 (defvar lsp-fix-all-on-save)
@@ -95,9 +97,9 @@
 
 (defun my/lsp-configure-clients ()
   "Configure the language-server clients for the supported languages."
-  ;; C/C++: keep the project's clangd flags.
+  ;; C/C++: keep the project's clangd flags; bundle overloads for cleaner completion.
   (setq lsp-clients-clangd-args
-        '("--background-index" "--clang-tidy" "--completion-style=detailed"
+        '("--background-index" "--clang-tidy" "--completion-style=bundled"
           "--header-insertion=iwyu" "--pch-storage=memory"))
   ;; Python: basedpyright/pyright (lsp-pyright) before pylsp (bundled); the
   ;; bundled `ty-ls' client stays disabled so a stray `ty' is never selected.
@@ -154,6 +156,8 @@
         lsp-completion-provider :none       ; Company reads the native CAPF
         lsp-diagnostics-provider :flymake   ; Flymake, never Flycheck
         lsp-enable-on-type-formatting nil   ; no on-type edits (RET between braces)
+        lsp-enable-indentation nil          ; keep native indentation; format explicitly
+        lsp-enable-folding nil              ; Tree-sitter hideshow owns code folding
         lsp-before-save-edits nil           ; no server edits before saving
         lsp-format-buffer-on-save nil
         lsp-fix-all-on-save nil

@@ -575,8 +575,9 @@ tab keeps its buffers alive, like closing a split does."
               ("s-k s-0" . hs-hide-all)
               ("s-k s-j" . hs-show-all))
   :custom
-  (hs-show-indicators t)
-  (hs-indicator-type 'margin))
+  ;; Per-line Tree-sitter indicator scans run inside jit-lock and dominate
+  ;; fontification cost; keep keyboard folding without drawing margin arrows.
+  (hs-show-indicators nil))
 
 (use-package which-key
   :ensure nil

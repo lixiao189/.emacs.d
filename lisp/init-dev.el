@@ -34,7 +34,7 @@
   :defer t
   :custom
   (eldoc-echo-area-use-multiline-p nil)
-  (eldoc-idle-delay 0.3))
+  (eldoc-idle-delay 0.5))
 
 (use-package eldoc-box
   :if (or (locate-library "eldoc-box") use-package-always-ensure)

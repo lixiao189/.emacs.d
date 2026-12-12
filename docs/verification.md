@@ -141,7 +141,7 @@ GUI 复测时去掉 `-nw`。上述命令带有 `--eval` 参数且不访问项目
 
 ### 补全与语言服务回归（真实按键）
 
-确认 LSP 管理的缓冲区使用原生 CAPF（`lsp-completion-provider` 为 `:none`）。用 `M-: (list company-backends company-idle-delay company-minimum-prefix-length)` 查看当前缓冲区设置：LSP 补全启用时返回 `((company-capf) 0.01 1)`，普通缓冲区返回 `((company-capf) 0.25 2)`；关闭 LSP 补全后应恢复原局部设置。用 `M-: company-frontends` 与 `M-: company-format-margin-function` 核对补全窗口使用 `company-childframe-frontend` 且没有图标列（`nil`，候选文本从行首开始）。用 `M-: completion-at-point-functions` 核对只有一个 LSP 候选源且其余 CAPF 保留。空候选、关闭语言服务与缺包场景应保留本地补全。
+确认 LSP 管理的缓冲区使用原生 CAPF（`lsp-completion-provider` 为 `:none`）。用 `M-: (list company-backends company-idle-delay company-minimum-prefix-length)` 查看当前缓冲区设置：LSP 补全启用时返回 `((company-capf) 0.01 1)`，普通缓冲区返回 `((company-capf) 0.25 2)`；关闭 LSP 补全后应恢复原局部设置。用 `M-: company-frontends` 与 `M-: company-format-margin-function` 核对补全窗口使用 `company-pseudo-tooltip-frontend` 且没有图标列（`nil`，候选文本从行首开始）。用 `M-: completion-at-point-functions` 核对只有一个 LSP 候选源且其余 CAPF 保留。空候选、关闭语言服务与缺包场景应保留本地补全。
 
 用 `tests/mock-completion-lsp.py --delay 0.3 --resolve ok --resolve-delay 0.3 --scenario incomplete --honor-cancel --log <新路径>` 作为临时 clangd 联系命令，每次使用独立日志。对照已有弹窗与尚未弹窗的场景，从外部 TTY 或 NS 实际注入按键，待日志确认发出 `textDocument/completion` 后发送下一键。记录写入按键到文本插入、命令结束和候选出现的独立耗时，确认新键在服务器回包前写入、最终文本完整、协议中有取消、浏览候选期间没有 `completionItem/resolve`。停下来时确认候选出现，再手动用 `M-h` 验证文档查询。用 `revision` 场景核对菜单打开后服务器更换候选的行为。
 
@@ -163,7 +163,7 @@ GUI 复测时去掉 `-nw`。上述命令带有 `--eval` 参数且不访问项目
 
 - 在 `vterm-mode` 中确认裸 `<escape>` 透传到终端，行号、`hl-line` 和 `show-paren` 已关闭。
 - 移除或模拟缺失语法库，确认 `go-ts-mode` / `rust-ts-mode` / Markdown 的回退模式。
-- 在图形窗口打开含多个多行函数的 C++ 或 Python 文件。确认函数起始行左侧有箭头，点击一次折叠，再点击一次展开。修改函数起始行后，确认 Git 差异标记和折叠箭头可同时显示。用 `Option+Cmd+[` 和 `Option+Cmd+]` 复测单块折叠与展开，再用 `Cmd+K Cmd+0` 折叠顶层块、用 `Cmd+K Cmd+J` 展开全部。在终端打开同一个文件，确认折叠标记显示在行尾，并复测 `C-c @` 下的折叠按键。
+- 在图形窗口打开含多个多行函数的 C++ 或 Python 文件。确认行侧不显示折叠箭头（`hs-show-indicators` 为 `nil`），用 `Option+Cmd+[` 和 `Option+Cmd+]` 复测单块折叠与展开，再用 `Cmd+K Cmd+0` 折叠顶层块、用 `Cmd+K Cmd+J` 展开全部；在终端打开同一个文件，复测 `C-c @` 下的折叠按键。
 - 在 C++ 缓冲区用 `c++-ts-mode` 连上真实 `clangd`，在 `int main() {|}` 的 `{` 后按 RET。结果须为三行，依次是 `int main() {`、两个空格和 `}`。光标停在第 2 行，`(current-column)` 返回 2。另用 `M-: lsp-enable-on-type-formatting` 核对结果为 `nil`。
 - 在 C++ 缓冲区等待自动弹窗后用 `TAB` 与 `RET` 分别接受候选；用 `↓`/`↑`/`C-n`/`C-p` 切换并确认到达末尾后回到开头；`M-h` 打开选中候选的文档；`Escape` 关闭弹窗；`M-TAB`/`C-M-i`/`M-<escape>` 手动触发。确认首个候选默认选中，且输入新字符时不会把选中候选写入缓冲区。
 - 在 Python（pyright/basedpyright）缓冲区于 `print("x")` 之后输入 `)`，确认不弹出关键词补全菜单；在没有任何单词前缀的位置单独按 `TAB`，确认只做缩进、不弹出补全；而输入 `obj.`、`obj[` 等触发字符后仍会弹出补全。

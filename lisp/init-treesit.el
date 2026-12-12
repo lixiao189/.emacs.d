@@ -4,7 +4,6 @@
 
 (declare-function markdown-ts-mode "markdown-ts-mode")
 (defvar hs-find-block-beginning-function)
-(defvar hs-indicator-type)
 
 ;; Level 3 balances detail and fontification cost.  Set it to 4 for more detail.
 (setopt treesit-font-lock-level 3
@@ -60,9 +59,6 @@
   (when (and (local-variable-p 'hs-find-block-beginning-function)
              (eq hs-find-block-beginning-function #'treesit-hs-find-block-beginning)
              comment-start comment-end)
-    ;; Terminal diff-hl markers already use the left margin.
-    (unless (display-graphic-p)
-      (setq-local hs-indicator-type nil))
     (hs-minor-mode 1)))
 
 (when (treesit-available-p)

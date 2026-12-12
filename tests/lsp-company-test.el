@@ -52,7 +52,6 @@
 (require 'init-dev)
 (require 'company)
 (require 'company-capf)
-(require 'company-childframe)
 (require 'cape)
 (require 'yasnippet)
 (require 'cc-mode)
@@ -232,7 +231,9 @@ that a late process sentinel never runs against a deleted buffer."
     ;; after the buffers are gone.
     (dotimes (_ 10) (accept-process-output nil 0.02)))
   (my/lsp-test--kill-buffers)
-  (setq lsp--session nil))
+  (setq lsp--session nil
+        lsp-completion--cache nil
+        lsp-completion--last-result nil))
 
 (cl-defmacro my/lsp-test-with-workspace ((source &rest options) &rest body)
   "Run BODY in a temporary C++ project with a production-configured workspace.
@@ -259,7 +260,8 @@ SOURCE is written to main.cpp.  OPTIONS:
           (lsp-enable-file-watchers nil)
           (lsp-idle-delay 0.05)
           (lsp-response-timeout 20)
-          (original-lsp-request (symbol-function 'lsp-request)))
+          (original-lsp-request (symbol-function 'lsp-request))
+          (original-tooltip-show (symbol-function 'company-pseudo-tooltip-show-at-point)))
      (unwind-protect
          (save-window-excursion
            (write-region ,source nil file nil 'quiet)
@@ -270,13 +272,12 @@ SOURCE is written to main.cpp.  OPTIONS:
            (should (memq 'my/lsp-ensure-maybe c++-mode-hook))
            (cl-letf (((symbol-function 'lsp-deferred)
                       (lambda (&optional _) (lsp)))
-                     ;; Batch Emacs has no child frames.  Report them as
-                     ;; usable and count the draws instead of creating one, so
-                     ;; the production frontends stay in charge.
-                     ((symbol-function 'posframe-workable-p) (lambda () t))
-                     ((symbol-function 'pos-visible-in-window-p) (lambda (&rest _) t))
-                     ((symbol-function 'company-childframe-show)
-                      (lambda (&rest _) (cl-incf my/lsp-test-draws)))
+                     ;; Count overlay tooltip draws while keeping the production
+                     ;; frontend in charge.
+                     ((symbol-function 'company-pseudo-tooltip-show-at-point)
+                      (lambda (&rest args)
+                        (cl-incf my/lsp-test-draws)
+                        (apply original-tooltip-show args)))
                      ((symbol-function 'lsp-request)
                       (lambda (method &rest args)
                         (when (member method '("textDocument/completion"
@@ -333,6 +334,8 @@ SOURCE is written to main.cpp.  OPTIONS:
     (should-not lsp-enable-file-watchers)
     (should-not lsp-enable-links)
     (should-not lsp-enable-text-document-color)
+    (should-not lsp-enable-indentation)
+    (should-not lsp-enable-folding)
     ;; Production replaces the upstream Capf with its non-exclusive wrapper
     ;; while keeping the native LSP completion table.
     (should (memq 'my/lsp-company-capf completion-at-point-functions))
@@ -342,6 +345,7 @@ SOURCE is written to main.cpp.  OPTIONS:
     ;; Company renders the native Capf and preselects the first candidate.
     (should (bound-and-true-p company-mode))
     (should (equal company-backends '(company-capf)))
+    (should (equal company-frontends '(company-pseudo-tooltip-frontend)))
     (should (= company-idle-delay 0.01))
     (should (= company-minimum-prefix-length 1))
     (should (eq company-selection-default 0))
@@ -542,6 +546,27 @@ SOURCE is written to main.cpp.  OPTIONS:
                    "// heading\nint main() {\n  obj.Widget_2_0\n}\n"))
     (should (= 2 (length (my/lsp-test-completions))))
     (should-not (my/lsp-test-resolves))))
+
+(ert-deftest my/lsp-company-open-incomplete-popup-refreshes-async ()
+  "Typing into an open incomplete popup stays non-blocking and refreshes async."
+  (skip-unless (my/lsp-test-mock-available-p))
+  (my/lsp-test-with-workspace
+      ("// heading\nint main() {\n  obj\n}\n"
+       :scenario "revision" :delay 0.4 :honor-cancel t)
+    (my/lsp-test-eob-goto "obj")
+    (my/lsp-test-type ?.)
+    (my/lsp-test-wait #'my/lsp-test-popup-p 5 "popup did not appear")
+    (should (equal (my/lsp-test-labels) '("Widget" "Wing")))
+    ;; Keep the popup open and type with no queued input: the 400 ms incomplete
+    ;; re-query must run asynchronously instead of blocking `post-command-hook'.
+    (should (< (my/lsp-test-type ?w) 150))
+    (should (member "Widget" (my/lsp-test-labels)))
+    ;; Once the slow server replies, the popup refreshes with the new revision.
+    (my/lsp-test-wait (lambda () (member "Wizard" (my/lsp-test-labels))) 5
+                      "async refresh did not deliver the new revision")
+    (should (= 2 (length (my/lsp-test-completions))))
+    (should (equal (my/lsp-test-kinds) '(2 3)))
+    (should-not my/lsp-test-sync-requests)))
 
 (ert-deftest my/lsp-company-falls-back-to-cape-candidates ()
   "Where the server has no candidates, the Cape Capfs still complete."

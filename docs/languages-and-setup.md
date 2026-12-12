@@ -49,14 +49,14 @@ LSP Mode 把语言服务器诊断交给 Flymake。图形窗口在右 fringe 显�
 
 ### 补全
 
-- `prog-mode`、`shell-mode`、`eshell-mode` 和 `conf-mode` 使用 Company，候选窗口是子 frame 浮窗，样式对齐 VS Code 的建议控件（[VS Code 快速建议默认值](https://code.visualstudio.com/docs/editing/intellisense#_settings)）。LSP 补全缓冲区在停顿 10 ms、前缀达到一个字符后查询，触发串可跳过字符阈值，等待期间仍可继续输入；普通缓冲区用 0.25 秒和两个字符。子 frame 不可用时用 `Option+Esc` 或 `Ctrl+Option+I` 手动调用补全。
+- `prog-mode`、`shell-mode`、`eshell-mode` 和 `conf-mode` 使用 Company，候选窗口采用 Emacs 原生 overlay 浮窗（`company-pseudo-tooltip-frontend`），在图形窗口和终端下均可用，样式对齐 VS Code 的建议控件（[VS Code 快速建议默认值](https://code.visualstudio.com/docs/editing/intellisense#_settings)）。LSP 补全缓冲区在停顿 10 ms、前缀达到一个字符后查询，触发串可跳过字符阈值，等待期间仍可继续输入；普通缓冲区用 0.25 秒和两个字符。也可用 `Option+Esc` 或 `Ctrl+Option+I` 手动调用补全。
 - 首个候选默认选中，`TAB` 或 `RET` 确认，`↓`、`↑`、`C-n`、`C-p` 循环切换，`Escape` 关闭。候选文档不自动弹出：`Option+H` 看选中候选的文档，`Cmd+K Cmd+I` 看光标处符号。候选图标来自 `nerd-icons`。LSP 片段由 Yasnippet 展开，占位符用 `TAB` 跳转；服务器延迟提供的附加编辑可能在确认后异步应用。
 - Cape 提供文件、当前缓冲区的单词和语言关键字。缓冲区超过 102,400 个字符时，单词补全只扫描光标前后各约 20,480 个字符，有待处理的按键时跳过扫描；`M-x cape-dabbrev` 可显式扫描全缓冲区。
 - Company 缓冲区局部启用 `completion-ignore-case`。安装 Orderless 时，LSP 候选可用文字、前缀、首字母和 flex 匹配，例如用 `wid` 匹配 `Widget`。完整按键见[快捷键参考](keybindings.md#代码补全)。
 
 ### 代码折叠
 
-C、C++、Python、Go、Rust、Bash、JSON、YAML 和 TOML 的 Tree-sitter 模式会自动启用 Emacs 31 内置的 Hideshow。可折叠的范围由各模式的语法节点定义，例如函数体、嵌套代码块和多行数据结构。只需安装相应的语法库。回退到传统主模式时不会自动启用 Hideshow。折叠仅影响当前缓冲区的显示，按键见[代码折叠](keybindings.md#代码折叠)。
+C、C++、Python、Go、Rust、Bash、JSON、YAML 和 TOML 的 Tree-sitter 模式会自动启用 Emacs 31 内置的 Hideshow。可折叠的范围由各模式的语法节点定义，例如函数体、嵌套代码块和多行数据结构。只需安装相应的语法库。回退到传统主模式时不会自动启用 Hideshow。默认关闭行侧折叠箭头（`hs-show-indicators` 为 `nil`），避免 `jit-lock` 逐行执行 Tree-sitter 查询拖慢输入与滚动；保留全部键盘折叠操作，按键见[代码折叠](keybindings.md#代码折叠)。
 
 ### Git 差异标记
 

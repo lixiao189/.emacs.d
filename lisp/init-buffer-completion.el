@@ -13,17 +13,28 @@
 
 ;;; Code:
 
+(eval-when-compile (require 'cl-lib))
 (require 'use-package)
 
 (declare-function yas-reload-all "yasnippet" (&optional no-jit interactive))
 (declare-function cape-dabbrev "cape" (&optional interactive))
 (declare-function company-capf "company-capf" (command &rest args))
+(declare-function company-idle-begin "company" (buf win tick pos))
+(declare-function company--continue "company" ())
+(declare-function company-call-frontends "company" (command))
 (declare-function lsp-completion-at-point "lsp-completion" ())
 (declare-function lsp--capability-for-method "lsp-mode" (method))
+(declare-function lsp-request-async "lsp-mode" (method params callback &rest args))
+(declare-function lsp-request-while-no-input "lsp-mode" (method params))
+(declare-function lsp-completion-list? "lsp-protocol" (object))
+(declare-function lsp:completion-list-is-incomplete "lsp-protocol" (object))
 (declare-function lsp-completion--looking-back-trigger-characterp "lsp-completion"
                   (trigger-characters))
 (declare-function lsp:completion-options-trigger-characters? "lsp-protocol" (options))
 (defvar cape-dabbrev-buffer-function)
+(defvar company-candidates)
+(defvar company-idle-delay)
+(defvar lsp-completion--last-result)
 
 (defconst my/lsp-company-settings
   '((company-idle-delay . 0.01)
@@ -32,6 +43,12 @@
 
 (defvar-local my/lsp-company-previous-settings nil
   "Company variables and any local values from before LSP completion.")
+
+(defvar-local my/lsp-async-completion-ready nil
+  "Delivered async completion response as (BOUNDS-START . RESP-OR-EMPTY).")
+
+(defvar-local my/lsp-async-completion-inflight nil
+  "Key (TICK . POINT) of the currently in-flight async completion request.")
 
 (defun my/completion-setup-ignore-case ()
   "Make in-buffer completion case-insensitive, as in VS Code."
@@ -96,10 +113,64 @@ quote, popping up an empty-prefix keyword list."
                            capability)))
       (lsp-completion--looking-back-trigger-characterp triggers))))
 
+(defun my/lsp-async-request-completion (beg method params)
+  "Send an asynchronous completion request for BEG without blocking input.
+When the server replies, store the result and refresh Company if the buffer
+context is still valid."
+  (let* ((buf (current-buffer))
+         (tick (buffer-chars-modified-tick))
+         (pt (point))
+         (key (cons tick pt)))
+    (unless (equal my/lsp-async-completion-inflight key)
+      (setq my/lsp-async-completion-inflight key)
+      (lsp-request-async
+       method params
+       (lambda (resp)
+         (when (buffer-live-p buf)
+           (with-current-buffer buf
+             (when (equal my/lsp-async-completion-inflight key)
+               (setq my/lsp-async-completion-inflight nil)
+               (when (and (eq (window-buffer (selected-window)) buf)
+                          (bound-and-true-p company-mode)
+                          (bound-and-true-p lsp-completion-mode)
+                          (>= (point) beg)
+                          (<= (point) (line-end-position)))
+                 (let ((cur-tick (buffer-chars-modified-tick))
+                       (cur-pt (point))
+                       (incomplete (and (fboundp 'lsp-completion-list?)
+                                        (lsp-completion-list? resp)
+                                        (lsp:completion-list-is-incomplete resp))))
+                   ;; Complete lists stay valid even if the user typed more of
+                   ;; the same prefix while waiting; incomplete lists require
+                   ;; an exact tick/point match.
+                   (when (or (not incomplete)
+                             (and (= cur-tick tick) (= cur-pt pt)))
+                     (setq my/lsp-async-completion-ready (cons beg (or resp :empty)))
+                     (if (bound-and-true-p company-candidates)
+                         (let ((company-idle-delay nil))
+                           (company--continue)
+                           (when (bound-and-true-p company-candidates)
+                             (company-call-frontends 'post-command)))
+                       (company-idle-begin buf (selected-window) cur-tick cur-pt)))))))))
+       :mode 'detached
+       :cancel-token 'my/lsp-async-completion
+       :error-handler (lambda (_err)
+                        (when (buffer-live-p buf)
+                          (with-current-buffer buf
+                            (when (equal my/lsp-async-completion-inflight key)
+                              (setq my/lsp-async-completion-inflight nil)))))
+       :cancel-handler (lambda ()
+                         (when (buffer-live-p buf)
+                           (with-current-buffer buf
+                             (when (equal my/lsp-async-completion-inflight key)
+                               (setq my/lsp-async-completion-inflight nil)))))))))
+
 (defun my/lsp-company-capf ()
-  "Return the native LSP Capf for Company.
-The table ends an interrupted query instead of letting another completion
-style look up the stale prefix, and marks the lookup interruptible.
+  "Return the native LSP Capf for Company with non-blocking async requests.
+Automatic (`non-essential') cache misses dispatch `lsp-request-async' and return
+immediately instead of waiting inside `post-command-hook'.  While a popup is
+already open on an incomplete list, the previous candidates are filtered
+locally until the fresh reply arrives.
 
 LSP Mode reports an empty-prefix Capf as trigger-initiated by scanning two
 characters back from the symbol start.  A call that ends in a string literal
@@ -130,7 +201,32 @@ nil and the Cape fallbacks take over."
             ;; writing stays allowed for its duration.
             (let ((buffer-read-only nil)
                   (inhibit-read-only t))
-              (prog1 (funcall table string predicate action)
+              (prog1
+                  (if (and non-essential
+                           (not (eq action 'metadata))
+                           (not (eq (car-safe action) 'boundaries))
+                           (fboundp 'lsp-request-async))
+                      (let ((res
+                             (catch 'my/lsp-async-pending
+                               (cl-letf (((symbol-function 'lsp-request-while-no-input)
+                                          (lambda (method params)
+                                            (if (and my/lsp-async-completion-ready
+                                                     (eql (car my/lsp-async-completion-ready) beg))
+                                                (let ((resp (cdr my/lsp-async-completion-ready)))
+                                                  (setq my/lsp-async-completion-ready nil)
+                                                  (unless (eq resp :empty) resp))
+                                              (my/lsp-async-request-completion beg method params)
+                                              (throw 'my/lsp-async-pending 'my/lsp-async-pending)))))
+                                 (funcall table string predicate action)))))
+                        (if (eq res 'my/lsp-async-pending)
+                            ;; Keep filtering existing candidates locally while the
+                            ;; popup is open and the server computes the new list.
+                            (when (and (bound-and-true-p company-candidates)
+                                       (bound-and-true-p lsp-completion--last-result))
+                              (complete-with-action action lsp-completion--last-result
+                                                    string predicate))
+                          res))
+                    (funcall table string predicate action))
                 ;; An interrupted query can return an empty or stale result.
                 ;; End it before another style looks up the old prefix.
                 (when (and throw-on-input (input-pending-p))
@@ -159,6 +255,8 @@ nil and the Cape fallbacks take over."
               (set (make-local-variable variable) (cdr setting))))))
     (setq-local completion-at-point-functions
                 (remq #'my/lsp-company-capf completion-at-point-functions))
+    (setq my/lsp-async-completion-ready nil
+          my/lsp-async-completion-inflight nil)
     (dolist (setting my/lsp-company-previous-settings)
       (if (cdr setting)
           (set (car setting) (cadr setting))
@@ -176,7 +274,7 @@ nil and the Cape fallbacks take over."
          (company-mode . my/completion-setup-ignore-case))
   :custom
   (company-backends '(company-capf)) ; candidates come only from the Capf chain
-  (company-frontends '(company-childframe-frontend))
+  (company-frontends '(company-pseudo-tooltip-frontend))
   (company-idle-delay 0.25)
   (company-minimum-prefix-length 2)
   ;; VS Code preselects the first candidate, including a unique match.
@@ -205,10 +303,6 @@ nil and the Cape fallbacks take over."
               ("M-TAB" . company-complete)
               ("<escape>" . company-abort))
   :config
-  (require 'company-childframe)
-  ;; A zero width removes the outline: on some builds its left inset renders as
-  ;; a blank strip before the selected candidate.
-  (setq company-childframe-border-width 0)
   ;; `company-mode-map' already remaps `completion-at-point' to Company.
   (keymap-set company-mode-map "M-<escape>" #'company-manual-begin))
 

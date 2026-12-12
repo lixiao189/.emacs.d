@@ -62,10 +62,13 @@
       process-adaptive-read-buffering nil
       auto-mode-case-fold nil
       redisplay-skip-fontification-on-input t
+      jit-lock-defer-time 0
       fast-but-imprecise-scrolling t
+      auto-window-vscroll nil
       inhibit-compacting-font-caches t)
 
-(setq-default bidi-inhibit-bpa t)
+(setq-default bidi-paragraph-direction 'left-to-right
+              bidi-inhibit-bpa t)
 
 (provide 'init-early)
 ;;; early-init.el ends here

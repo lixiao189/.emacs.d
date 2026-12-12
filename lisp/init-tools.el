@@ -193,6 +193,7 @@
   :custom
   (diff-hl-side 'left)
   (diff-hl-update-async t)
+  (diff-hl-flydiff-delay 1.0)
   (diff-hl-fringe-bmp-function (lambda (_type _position) 'my-diff-hl-bar))
   :config
   (when (fboundp 'define-fringe-bitmap)
