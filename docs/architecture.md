@@ -4,7 +4,7 @@
 
 ## 加载顺序
 
-`early-init.el` 负责首帧之前的一切：提高启动期 GC 阈值、清空并恢复 `file-name-handler-alist`、重定向原生编译缓存、启用 quickstart、写入首帧默认值。`init.el` 依次 `require` 七个模块，再读取 `custom.el`，最后记录启动耗时。`init-completion` 先加载 `init-minibuffer`，再加载 `init-buffer-completion`；`init-dev` 依赖 `init-lsp`。
+`early-init.el` 负责首帧之前的一切：提高启动期 GC 阈值、清空并恢复 `file-name-handler-alist`、重定向原生编译缓存、启用 quickstart、写入首帧默认值。`init.el` 依次 `require` 七个模块，再读取 `custom.el`，最后记录启动耗时。`init-completion` 先加载 `init-minibuffer`，再加载 `init-buffer-completion`；`init-dev` 依赖 `init-lsp` 与 `init-markdown`。
 
 ## 模块职责
 
@@ -22,6 +22,7 @@
 | `lisp/init-treesit.el` | 语法版本、可用性检测、安装与状态命令、主模式回退 |
 | `lisp/init-dev.el` | 开发模块入口、Flymake、Eldoc、多语言格式化与编译 |
 | `lisp/init-lsp.el` | LSP Mode 的按需启动、服务器选择和键位 |
+| `lisp/init-markdown.el` | Markdown（GFM）编辑、侧边 HTML/MathJax 实时预览与 Buffer 内 LaTeX 公式渲染 |
 
 ## 启动与包管理
 
@@ -71,7 +72,7 @@ Go 启用 Apheleia 时由缓冲区局部 `before-save-hook` 在内存中同步�
 
 缓冲区可见性由一条统一取舍决定：内部状态不 kill，只在入口处隐藏。`my/internal-buffer-names`（`init-editor`）标记 `Cmd+W` 永不关闭的日志缓存，`init-minibuffer` 把同一批名称加上 `*dashboard*`、`*lsp-*`、`*apheleia-*`、rust-analyzer 与原生编译日志写进 `consult-buffer-filter`，因此 `C-x b` 只列编辑器与工具缓冲区；这些名字仍可从 Consult 的 hidden-buffer 源（`< SPC`）和 `C-x C-b` 取回，`*Messages*`、`*Warnings*` 的历史与包状态不会被 kill 掉。Centaur Tabs 的可见标签另由 `my/editor-buffer-p`（`init-ui`）限定为文件与 `untitled` 缓冲区。
 
-Tree-sitter 按 `treesit-language-available-p` 检查每个模式的全部语法库，再写入 `treesit-enabled-modes`；该初始化通过 `my/treesit-ensure-initialized` 延迟至首次 `set-auto-mode`、Markdown/状态/安装命令或启动后空闲时执行，避免冷启动同步加载语法动态库；保留缺库和超大缓冲区回退，以及 Markdown 双语法检查。
+Tree-sitter 按 `treesit-language-available-p` 检查每个模式的全部语法库，再写入 `treesit-enabled-modes`；该初始化通过 `my/treesit-ensure-initialized` 延迟至首次 `set-auto-mode`、Markdown/状态/安装命令或启动后空闲时执行，避免冷启动同步加载语法动态库；保留缺库和超大缓冲区回退，以及 Markdown 双语法检查。Markdown 文件由 `my/markdown-select-mode` 优先进入 `gfm-mode`（支持标题缩放、原生代码块高亮、隐藏 URL 与数学高亮），缺包时回退至 `my/treesit-markdown-mode`（`markdown-ts-mode` 或 `text-mode`）；实时预览经 Pandoc（回退 `marked`/`cmark`/`multimarkdown`）导出暗色 CSS + MathJax 3 HTML，GUI 支持 `xwidget-internal` 时在右侧分屏用 `xwidget-webkit` 原地刷新，TTY 回退 EWW；Buffer 内公式覆盖渲染将 `latex` + `dvisvgm`/`dvipng` 产物按内容哈希缓存在 `var/markdown-math-cache/`。
 
 ## 验证
 

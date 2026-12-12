@@ -610,6 +610,7 @@ tab keeps its buffers alive, like closing a split does."
     "s-k" "Coding"
     "C-c c" "Code/LSP"
     "C-c g" "Git"
+    "C-c m" "Markdown"
     "C-c t" "Terminal"
     "C-c o" "Open"
     "C-x p" "Project"))

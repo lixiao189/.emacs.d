@@ -9,6 +9,7 @@
 - Nerd Font 图标由只含图标的 `Symbols Nerd Font Mono` 渲染，步进宽度 1 em，避免图标被正文的窄字符格裁切。该字体缺失时，已安装 `nerd-icons` 的交互式图形会话会尝试下载到 `~/Library/Fonts`（详见常见问题），也可用 `brew install --cask font-symbols-only-nerd-font` 手动安装。
 - `rg` 用于 Consult 内容搜索，`fd` 用于 `consult-fd`，`git` 用于版本控制与拉取语法源码。安装语法库需要 C/C++ 工具链，macOS 可用 Xcode Command Line Tools。`cmake`、`libtool` 用于 Vterm 模块构建。
 - LSP 和格式化工具按语言安装。C/C++ 使用 `clangd`、`clang-format`，Python 使用 `pyright`（或 `basedpyright`）、`ruff`，Go 使用 `gopls`、`goimports` 和 Go 工具链提供的 `gofmt`，Rust 使用 `rust-analyzer`、`rustfmt` 和 Cargo，运行 Clippy 还需 `clippy` 组件。
+- Markdown 预览与公式渲染：安装 `pandoc`（回退 `marked`、`cmark`、`multimarkdown`）用于导出 HTML5 与 MathJax 3 公式；如需在编辑器缓冲区内直接将 LaTeX 公式渲染为内联 SVG/PNG，需要 `latex`（如 TinyTeX / TeX Live）与 `dvisvgm`（或 `dvipng`，TinyTeX 可运行 `tlmgr install dvisvgm`）。
 
 ```sh
 brew tap d12frosted/emacs-plus
@@ -61,6 +62,13 @@ C、C++、Python、Go、Rust、Bash、JSON、YAML 和 TOML 的 Tree-sitter 模�
 ### Git 差异标记
 
 本地 Git 文件的 `diff-hl` 使用 Emacs 31 的异步差异进程。编辑时差异标记在空闲后刷新，图形窗口使用左 fringe，终端使用 margin。
+
+### Markdown 编辑与公式渲染
+
+- `.md`、`.markdown`、`.mkd`、`.mdx` 优先进入 `gfm-mode`（支持标题分级缩放、原生代码块语法高亮、隐藏链接 URL、LaTeX 数学语法高亮、自动视觉折行与括号配对）；未安装 `markdown-mode` 时自动回退到 `markdown-ts-mode` 或 `text-mode`。
+- **侧边实时渲染预览（`Cmd+Shift+V` / `Cmd+K v` / `C-c m p`）**：通过 `pandoc`（`--from=gfm+tex_math_dollars --to=html5 --math-method=mathjax`，缺省回退 `marked`/`cmark`/`multimarkdown`）导出带暗色/亮色自适应 CSS 和 MathJax 3 的 HTML。Emacs GUI 启用 `XWIDGETS` 时直接在右侧分屏用内置 `xwidget-webkit` 渲染并在保存时自动刷新，终端会话回退到 EWW；`C-c m o` 可在系统默认浏览器打开。
+- **缓冲区内公式渲染（`C-c m l`）**：扫描 `$...$`、`$$...$$`、`\(...\)`、`\[...\]`（自动跳过代码块与行内代码），经 `latex` + `dvisvgm`（或 `dvipng`）按当前主题前景色生成透明 SVG/PNG 并缓存在 `var/markdown-math-cache/` 中。
+- `C-c m m` 切换隐藏 Markdown 语法标记，`C-c m i` 切换内联图片显示。
 
 ### 保存自动格式化
 

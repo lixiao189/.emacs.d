@@ -18,6 +18,7 @@
 | `lisp/init-treesit.el` | 语法库安装与状态、主模式选择、回退和代码折叠 |
 | `lisp/init-dev.el` | 开发模块入口、Flymake、Eldoc、多语言格式化与编译 |
 | `lisp/init-lsp.el` | LSP Mode 的按需启动、服务器选择和键位 |
+| `lisp/init-markdown.el` | Markdown（GFM）编辑、侧边 WebKit/EWW 实时预览与 MathJax/LaTeX 公式渲染 |
 | `docs/` | 快捷键、环境与语言支持、架构和验证流程 |
 | `elpa/`、`var/`、`tree-sitter/` | 本机包、缓存与运行状态、编译后的语法库 |
 | `custom.el`、`etc/yasnippet/snippets/` | 本机 Custom 设置、可提交的 Yasnippet 片段目录 |

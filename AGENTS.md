@@ -18,6 +18,7 @@
 | `lisp/init-treesit.el` | 语法版本、可用性检测、安装与状态命令、主模式回退 |
 | `lisp/init-dev.el` | 开发模块入口、Flymake、Eldoc、多语言格式化与编译 |
 | `lisp/init-lsp.el` | LSP Mode 的按需启动、服务器选择和键位 |
+| `lisp/init-markdown.el` | Markdown（GFM）编辑、侧边 HTML/MathJax 实时预览与 Buffer 内 LaTeX 公式渲染 |
 | `docs/` | 使用者参考：快捷键、环境与语言支持、架构、验证流程 |
 
 ## 开发约束

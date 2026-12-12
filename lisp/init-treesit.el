@@ -129,8 +129,6 @@ libraries until the first file mode selection or idle time."
   (add-hook 'after-change-major-mode-hook #'my/treesit-enable-folding)
   (advice-add 'set-auto-mode :around #'my/treesit-set-auto-mode)
   (autoload 'markdown-ts-mode "markdown-ts-mode" nil t)
-  (add-to-list 'auto-mode-alist
-               '("\\.\\(?:md\\|markdown\\)\\'" . my/treesit-markdown-mode))
   (add-hook 'emacs-startup-hook #'my/treesit-schedule-init))
 
 (defun my/treesit-markdown-mode ()

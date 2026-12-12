@@ -3,8 +3,10 @@
 (eval-when-compile (require 'use-package))
 
 ;; The language-server client, completion provider and Flymake wiring live in
-;; `init-lsp'; this module keeps the editing, formatting and build entry points.
+;; `init-lsp'; Markdown editing and preview live in `init-markdown'; this module
+;; keeps the editing, formatting and build entry points.
 (require 'init-lsp)
+(require 'init-markdown)
 
 (declare-function consult-flymake "consult-flymake")
 (declare-function flymake-show-buffer-diagnostics "flymake")

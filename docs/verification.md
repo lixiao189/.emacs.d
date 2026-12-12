@@ -102,6 +102,7 @@ emacs -Q --batch -l tests/diff-hl-test.el -f ert-run-tests-batch-and-exit
 emacs -Q --batch -l tests/workspace-symbol-test.el -f ert-run-tests-batch-and-exit
 emacs -Q --batch -l tests/vertico-directory-test.el -f ert-run-tests-batch-and-exit
 emacs -Q --batch -l tests/consult-filter-test.el -f ert-run-tests-batch-and-exit
+emacs -Q --batch -l tests/markdown-test.el -f ert-run-tests-batch-and-exit
 ```
 
 LSP 测试进程不会加载 `early-init.el`，因此在加载包之前自行设置 `LSP_USE_PLISTS`，与 lsp 包的编译方式保持一致。若该用例报告 plist 相关的失败，先按[语言支持](languages-and-setup.md#多语言支持)中的步骤重装 lsp 包，而不是放宽断言。

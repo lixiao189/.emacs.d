@@ -2,7 +2,7 @@
 
 本页对应 `lisp/` 与 `early-init.el` 中的实际绑定。
 
-`Cmd` 在 macOS GUI 中映射为 Emacs 的 `s-`，`Option` 映射为 `M-`，`Ctrl` 仍是 `C-`。大写字母表示同时按下 Shift。`Cmd+K` 是独立前缀，按下后再接一个 `Cmd` 组合键。插件绑定要求相关包已安装，模式专用键只在对应模式生效；缺包时退回内置命令（`isearch`、`imenu`、`project-find-regexp`、`indent-region` 等），见文末[缺包回退](#缺包回退)。Which-Key 会为 `s-k`、`C-c c`、`C-c g`、`C-c t`、`C-c o` 和 `C-x p` 显示分组名。
+`Cmd` 在 macOS GUI 中映射为 Emacs 的 `s-`，`Option` 映射为 `M-`，`Ctrl` 仍是 `C-`。大写字母表示同时按下 Shift。`Cmd+K` 是独立前缀，按下后再接一个 `Cmd` 组合键。插件绑定要求相关包已安装，模式专用键只在对应模式生效；缺包时退回内置命令（`isearch`、`imenu`、`project-find-regexp`、`indent-region` 等），见文末[缺包回退](#缺包回退)。Which-Key 会为 `s-k`、`C-c c`、`C-c g`、`C-c m`、`C-c t`、`C-c o` 和 `C-x p` 显示分组名。
 
 ## 文件、窗口与标签页
 
@@ -145,6 +145,7 @@ LSP 补全缓冲区输入一个字符并停顿 10 ms 后异步查询，服务端
 | `Cmd+K Cmd+C` | 注释当前行或选区 |
 | `Cmd+K Cmd+U` | 取消注释当前行或选区 |
 | `Cmd+K Cmd+0` / `Cmd+K Cmd+J` | 折叠顶层块 / 展开全部折叠，仅在 `hs-minor-mode` 中可用 |
+| `Cmd+K v` | 切换 Markdown 侧边实时渲染预览（仅在 `markdown-mode` / `gfm-mode` 中可用） |
 
 ## LSP、诊断与格式化
 
@@ -173,6 +174,10 @@ LSP 补全缓冲区输入一个字符并停顿 10 ms 后异步查询，服务端
 | `C-c c F`、`C-c t f` | 用 Apheleia 手动格式化当前缓冲区、切换当前缓冲区的保存自动格式化（`apheleia-mode`） |
 | `C-c c o` | C/C++ 头文件与源文件互跳（`ff-find-other-file`） |
 | `C-c c b` / `T` / `l` | `rust-ts-mode` 中运行 Cargo check / test / clippy |
+| `Cmd+Shift+V`、`C-c m p` | Markdown 侧边实时渲染预览（GUI 使用内置 WebKit + MathJax，TTY 回退 EWW） |
+| `C-c m o` | 在系统默认浏览器中预览渲染后的 Markdown 与公式 |
+| `C-c m l` | 切换 Markdown 缓冲区内 LaTeX 公式内联渲染（`C-u C-c m l` 强制刷新缓存） |
+| `C-c m m` / `C-c m i` | 切换隐藏 Markdown 语法标记 / 切换内联图片显示 |
 | `C-x g`、`Ctrl+Shift+G`、`C-c g g` | 打开 Magit 状态 |
 | `C-c g d`、`C-c g f` | Magit 命令菜单、文件菜单 |
 | `C-c g n` / `p` / `r` / `s` / `=` | 下一处、上一处改动，还原改动，暂存改动，查看改动块 |

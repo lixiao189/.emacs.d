@@ -206,7 +206,7 @@ configuration cannot stop idle collection; an armed one is left alone because
     marginalia nerd-icons-completion consult consult-lsp embark embark-consult corfu
     cape yasnippet lsp-mode lsp-pyright vterm vterm-toggle treemacs
     treemacs-nerd-icons treemacs-magit nerd-icons-dired diff-hl magit eldoc-box
-    apheleia)
+    apheleia markdown-mode)
   "Installable packages declared across the configuration modules.")
 
 (defun my/bootstrap-packages ()
