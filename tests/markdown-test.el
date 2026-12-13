@@ -80,6 +80,18 @@
       (should (equal (nth 2 (nth 3 regions)) "E = mc^2"))
       (should (nth 3 (nth 3 regions))))))
 
+(ert-deftest my/markdown-math-bounds-and-unclosed-fence ()
+  (with-temp-buffer
+    (insert "正文 $x$\\(y\\)$$ z $$\\[w\\]\n"
+            "  ~~~text\n$skip$\n  ~~~\n"
+            "\\$5 and `$skip$` $a$\n   ```\n$unfinished$")
+    (let ((regions (my/markdown--find-math-regions)))
+      (should (= (point) (point-max)))
+      (should (equal (mapcar (lambda (span)
+                               (buffer-substring (car span) (cadr span)))
+                             regions)
+                     '("$x$" "\\(y\\)" "$$ z $$" "\\[w\\]" "$a$"))))))
+
 (ert-deftest my/markdown-toggle-math-preview-creates-and-clears-overlays ()
   "Inline math preview creates display overlays and toggles them cleanly."
   (let ((fake-svg (make-temp-file "md-math-test-" nil ".svg")))

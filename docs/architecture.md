@@ -34,9 +34,9 @@
 
 ## 垃圾回收
 
-稳态阈值 96 MiB，`gc-cons-percentage` 为 0.1，空闲回收按上次实测耗时自适应：间隔等于 `my/gc-idle-delay-factor`（100）乘上次耗时，夹在 15–60 秒之间。稳态一次回收约 12–17 ms，低于 150 ms 都落在 15 秒下界，因此常规会话的回收频率与原先的固定 15 秒相同；只有大堆（实测 300 MB 堆 197 ms、455 MB 堆 291 ms）才会拉长到 20–60 秒，空闲 CPU 占用始终不超过 1%。下界不得低于原来的固定值。
+稳态阈值为 96 MiB，`gc-cons-percentage` 为 0.1。[阈值实测](verification.md#补全与语言服务回归真实按键)记录了重绘延迟和内存开销。空闲延迟取上次 GC 耗时的 100 倍，限制在 15–60 秒。保持 15 秒下限。minibuffer 活跃时跳过回收并保留上次测量值。
 
-回收不可中断，实测耗时就是暂停时间，可作为下次延迟。计时器在自身回调里用 `timer-set-idle-time` 与 `timer-activate-when-idle` 重排同一个对象，不使用 `run-with-idle-timer` 的 REPEAT（每段空闲只触发一次，无法跟随变化的延迟），也不挂 `post-command-hook`（会每键分配）。从空闲回调重排时 `DONT-WAIT` 必须为 `nil`，否则当前空闲已超过延迟时会在同一段空闲里立刻再次触发，形成空闲时反复全量回收的死循环。`my/collect-garbage` 在 minibuffer 活跃时既不回收也不覆盖测量值。
+回调通过 `timer-set-idle-time` 和 `timer-activate-when-idle` 重排同一个单次计时器，避免每键分配。回调内必须传 `DONT-WAIT=nil`，否则同一段空闲可能反复触发全量回收。
 
 ## 补全数据流
 
@@ -50,9 +50,11 @@ flowchart LR
     C --> U[Corfu]
 ```
 
-LSP Mode 提供原生 CAPF，`lsp-completion-provider` 为 `:none`，Corfu 直接消费标准 CAPF，Cape 提供本地回退。CAPF 保持独占（不设 `:exclusive no`）：非独占会让 `completion--capf-wrapper` 在每次取数据时探测补全表，重复请求服务器并使 `:exit-function` 使用的 marker 失效。自动候选查询由 `my/lsp-corfu-capf` 经 `lsp-request-async` 异步发起并立即返回（`corfu-auto--complete-deferred` 绑定 `non-essential` 为 `t` 区分自动与手动触发），避免慢速语言服务器（如 Python pyright 或返回 `isIncomplete` 的会话）在 `post-command-hook` 中阻塞输入；弹窗已打开时先按本地已有候选过滤，待服务器异步回包后再无缝刷新。不自动查询候选文档，文档由 `M-h`/`M-d`（`corfu-popupinfo-toggle`）与 `Cmd+K Cmd+I` 显式查看。LSP 缓冲区用 0.01 秒和 1 字符阈值，普通缓冲区用 0.25 秒和 2 字符阈值，缓冲区局部 `completion-ignore-case` 为 `t`。
-
-Corfu 使用独立 child frame 渲染浮窗（不会像 overlay 浮窗那样截断 `display-line-numbers-mode` 行号栏，且在 macOS / Emacs 31 下具备参数 diff、几何缓存、`set-frame-size-and-position-pixelwise` 原子定位、0 秒延迟隐藏与原生 TTY child frame 支持），`corfu-preselect` 为 `'first`、`corfu-preview-current` 为 `nil`、`corfu-on-exact-match` 为 `'show`，对齐 VS Code 的预选与不自动插入。`tab-always-indent` 为 `t`：`TAB` 只缩进，不主动弹出补全（弹窗已打开时仍由 `corfu-map` 接受候选）。lsp-mode 通过向前扫描两个字符判断“由触发字符发起”，于是 `print("x")` 后再输入 `)` 会把跳过 `)` 后看到的字符串引号误当成触发字符；`my/lsp-corfu-capf` 仅在触发字符确实紧邻 point 时才保留该标记，空前缀的关键词列表因此不再弹出。`cape-dabbrev-buffer-function` 为 `#'current-buffer`，大缓冲区的扫描窗口用带标签的 `with-restriction`，确保 Emacs 内部的 `widen` 无法解除边界。
+- `lsp-completion-provider` 为 `:none`。Corfu 使用原生 CAPF，保持独占。设为 `:exclusive no` 会让 `completion--capf-wrapper` 反复探测补全表，重复请求并使 `:exit-function` 的 marker 失效。
+- 自动触发时，`corfu-auto--complete-deferred` 绑定 `non-essential`，缓存未命中就异步请求，已有弹窗先过滤旧候选。同一修改版本和光标位置只保留一个在途请求。回调用对象身份区分同位置的重试，过期回调不能清除新请求。对于 `isIncomplete`，版本和位置都未变化才接收。
+- LSP 缓冲区输入 1 字符后等待 10 ms，普通缓冲区输入 2 字符后等待 250 ms。空前缀只接受紧邻光标的触发符，避免将右括号前的引号误判为触发符。局部 `completion-ignore-case` 为 `t`。
+- Corfu 用子 frame 保留行号栏。预选首项，关闭自动预览，精确匹配仍显示。弹窗外 `TAB` 只缩进，候选文档按键查看。详见[快捷键](keybindings.md)。
+- LSP 不接管当前位置时由 Cape 回退。`cape-dabbrev` 只扫描当前缓冲区。大文件用带标签的 `with-restriction` 限制搜索范围，防止内部 `widen` 解除限制。
 
 ## 语言服务与格式化
 
@@ -70,9 +72,11 @@ Go 启用 Apheleia 时由缓冲区局部 `before-save-hook` 在内存中同步�
 
 `diff-hl` 在 GUI 用左 fringe、TTY 用 margin，本地异步刷新：上一组结果读完后再启动排队的刷新，防止复用同一输出缓冲区时标记错位。`flymake` 用右 fringe。`vterm-mode` 用缓冲区局部 emulation map 把裸 `<escape>` 交给 `vterm-send-escape`，并关闭行号、`hl-line` 与 `show-paren` 装饰。
 
-缓冲区可见性由一条统一取舍决定：内部状态不 kill，只在入口处隐藏。`my/internal-buffer-names`（`init-editor`）标记 `Cmd+W` 永不关闭的日志缓存，`init-minibuffer` 把同一批名称加上 `*dashboard*`、`*lsp-*`、`*apheleia-*`、rust-analyzer 与原生编译日志写进 `consult-buffer-filter`，因此 `C-x b` 只列编辑器与工具缓冲区；这些名字仍可从 Consult 的 hidden-buffer 源（`< SPC`）和 `C-x C-b` 取回，`*Messages*`、`*Warnings*` 的历史与包状态不会被 kill 掉。Centaur Tabs 的可见标签另由 `my/editor-buffer-p`（`init-ui`）限定为文件与 `untitled` 缓冲区。
+`Cmd+W` 保护 `init-editor` 中的 `my/internal-buffer-names`。Consult 默认隐藏这些日志及包状态缓冲区，可用 `< SPC` 或 `C-x C-b` 找回。Centaur Tabs 通过 `my/editor-buffer-p` 只显示文件和新建的 `untitled` 缓冲区。
 
-Tree-sitter 按 `treesit-language-available-p` 检查每个模式的全部语法库，再写入 `treesit-enabled-modes`；该初始化通过 `my/treesit-ensure-initialized` 延迟至首次 `set-auto-mode`、Markdown/状态/安装命令或启动后空闲时执行，避免冷启动同步加载语法动态库；保留缺库和超大缓冲区回退，以及 Markdown 双语法检查。Markdown 文件由 `my/markdown-select-mode` 优先进入 `gfm-mode`（支持标题缩放、原生代码块高亮、隐藏 URL 与数学高亮），缺包时回退至 `my/treesit-markdown-mode`（`markdown-ts-mode` 或 `text-mode`）；实时预览经 Pandoc（回退 `marked`/`cmark`/`multimarkdown`）导出暗色 CSS + MathJax 3 HTML，GUI 支持 `xwidget-internal` 时在右侧分屏用 `xwidget-webkit` 原地刷新，TTY 回退 EWW；Buffer 内公式覆盖渲染将 `latex` + `dvisvgm`/`dvipng` 产物按内容哈希缓存在 `var/markdown-math-cache/`。
+首次 `set-auto-mode`、Markdown 回退、语法状态或安装命令、启动后空闲时，`my/treesit-ensure-initialized` 检查各模式需要的全部语法库，写入 `treesit-enabled-modes`。保留缺库和超大缓冲区回退。Markdown 优先用 `gfm-mode`，缺包时仅在大小允许且两套语法齐全时使用 `markdown-ts-mode`，否则用 `text-mode`。
+
+Markdown 侧边预览优先用 WebKit，不可用时回退 EWW。缓冲区公式扫描跳到定界符，跳过代码块和行内代码。渲染结果按内容、样式和后端哈希缓存在 `var/markdown-math-cache/`。
 
 ## 验证
 

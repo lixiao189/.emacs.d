@@ -1,13 +1,5 @@
 ;;; init-markdown.el --- Markdown editing, preview, and math rendering -*- lexical-binding: t; -*-
 
-;;; Commentary:
-
-;; Markdown support with GFM editing, live side-by-side HTML preview (WebKit
-;; xwidget in GUI with EWW fallback) including MathJax formula rendering, and
-;; optional inline LaTeX math overlay rendering inside the buffer.
-
-;;; Code:
-
 (require 'seq)
 (eval-when-compile (require 'use-package))
 
@@ -56,20 +48,11 @@ Set this to a local file:// URL for offline MathJax rendering."
   :group 'markdown)
 
 (defun my/markdown-resolve-command ()
-  "Return the Markdown-to-HTML command line for the current environment.
-Prefers Pandoc with GFM and MathJax support, falling back to `marked',
-`cmark', or `multimarkdown'."
-  (cond
-   ((executable-find "pandoc")
-    "pandoc --from=gfm+tex_math_dollars --to=html5 --math-method=mathjax")
-   ((executable-find "marked")
-    "marked")
-   ((executable-find "cmark")
-    "cmark")
-   ((executable-find "multimarkdown")
-    "multimarkdown")
-   (t
-    "pandoc --from=gfm+tex_math_dollars --to=html5 --math-method=mathjax")))
+  "Prefer Pandoc with MathJax, then the first available fallback."
+  (let ((pandoc "pandoc --from=gfm+tex_math_dollars --to=html5 --math-method=mathjax"))
+    (or (and (executable-find "pandoc") pandoc)
+        (seq-find #'executable-find '("marked" "cmark" "multimarkdown"))
+        pandoc)))
 
 (defun my/markdown-xhtml-header ()
   "Build the HTML <head> snippet with theme-aware CSS and MathJax 3 config."
@@ -243,66 +226,47 @@ Prefers `dvisvgm' (crisp vector SVG), then `dvipng' (transparent PNG)."
       "C0CAF5")))
 
 (defun my/markdown--find-math-regions ()
-  "Scan the current buffer and return math spans as (BEG END FORMULA DISPLAY-P).
-Skips fenced code blocks (``` or ~~~) and inline code spans (`...`)."
-  (let ((regions nil)
-        (limit (point-max)))
+  "Return (BEG END FORMULA DISPLAY-P) spans outside Markdown code."
+  (let (regions)
     (save-excursion
       (goto-char (point-min))
-      (while (< (point) limit)
+      (while (re-search-forward
+              (rx (or (seq bol (* (any " \t")) (group (or (>= 3 "`") (>= 3 "~"))))
+                      (any "`$\\")))
+              nil t)
         (cond
-         ;; Skip fenced code blocks at start of line.
-         ((and (bolp) (looking-at "^[ \t]*\\(`\\{3,\\}\\|~\\{3,\\}\\)"))
-          (let ((fence (match-string 1)))
+         ((match-beginning 1)
+          (let ((fence (match-string-no-properties 1)))
             (forward-line 1)
-            (if (re-search-forward
-                 (concat "^[ \t]*" (regexp-quote fence) "[ \t]*$")
-                 limit t)
-                (forward-line 1)
-              (goto-char limit))))
-         ;; Skip inline code spans.
-         ((eq (char-after) ?`)
-          (let* ((start (point))
-                 (ticks (skip-chars-forward "`"))
-                 (delim (make-string ticks ?`)))
-            (unless (search-forward delim limit t)
-              (goto-char (+ start ticks)))))
-         ;; Skip escaped characters such as \$.
-         ((eq (char-after) ?\\)
+            (when (re-search-forward
+                   (concat "^[ \t]*" (regexp-quote fence) "[ \t]*$") nil 'move)
+              (forward-line 1))))
+         ((eq (char-before) ?`)
+          (let ((ticks (1+ (skip-chars-forward "`"))))
+            (search-forward (make-string ticks ?`) nil t)))
+         ((eq (char-before) ?\\)
           (cond
-           ;; Display math \[ ... \]
-           ((looking-at "\\\\\\[\\(\\(?:.\\|\n\\)+?\\)\\\\\\]")
-            (push (list (match-beginning 0) (match-end 0)
-                        (match-string-no-properties 1) t)
-                  regions)
+           ((looking-at (rx (or (seq "[" (group (+? anything)) "\\]")
+                                (seq "(" (group (+? anything)) "\\)"))))
+            (let ((display-p (and (match-beginning 1) t)))
+              (push (list (1- (point)) (match-end 0)
+                          (match-string-no-properties (if display-p 1 2)) display-p)
+                    regions))
             (goto-char (match-end 0)))
-           ;; Inline math \( ... \)
-           ((looking-at "\\\\(\\(\\(?:.\\|\n\\)+?\\)\\\\)")
-            (push (list (match-beginning 0) (match-end 0)
-                        (match-string-no-properties 1) nil)
-                  regions)
-            (goto-char (match-end 0)))
-           (t
-            (forward-char (min 2 (- limit (point)))))))
-         ;; Display math $$ ... $$
-         ((looking-at "\\$\\$\\(\\(?:[^$]\\|\\\\\\$\\|\\$[^$]\\)+?\\)\\$\\$")
-          (let ((beg (match-beginning 0))
-                (end (match-end 0))
-                (body (string-trim (match-string-no-properties 1))))
-            (unless (string-empty-p body)
-              (push (list beg end body t) regions))
-            (goto-char end)))
-         ;; Inline math $ ... $ (single line, no leading/trailing space).
-         ((and (eq (char-after) ?$)
-               (not (eq (char-after (1+ (point))) ?$))
-               (looking-at "\\$\\([^ \t\n$]\\(?:[^\n$]\\|\\\\\\$\\)*?[^ \t\n$\\]\\|[^ \t\n$\\]\\)\\$"))
-          (let ((beg (match-beginning 0))
-                (end (match-end 0))
-                (body (match-string-no-properties 1)))
-            (push (list beg end body nil) regions)
-            (goto-char end)))
+           ((not (eobp)) (forward-char 1))))
          (t
-          (forward-char 1)))))
+          (let ((display-p (eq (char-after) ?$)))
+            (when (looking-at
+                   (if display-p
+                       "\\$\\(\\(?:[^$]\\|\\\\\\$\\|\\$[^$]\\)+?\\)\\$\\$"
+                     "\\([^ \t\n$]\\(?:[^\n$]\\|\\\\\\$\\)*?[^ \t\n$\\]\\|[^ \t\n$\\]\\)\\$"))
+              (let ((beg (1- (point)))
+                    (end (match-end 0))
+                    (body (match-string-no-properties 1)))
+                (when display-p (setq body (string-trim body)))
+                (unless (string-empty-p body)
+                  (push (list beg end body display-p) regions))
+                (goto-char end))))))))
     (nreverse regions)))
 
 (defun my/markdown--render-math-image (formula display-p backend fg-hex &optional force)

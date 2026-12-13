@@ -1,14 +1,5 @@
 ;;; init-editor.el --- Editing basics and VS Code style keybindings -*- lexical-binding: t; -*-
 
-;;; Commentary:
-
-;; `init-core' maps the macOS Command key to `super' and Option to `meta', so
-;; the bindings read as Cmd+X ("s-x") and Option+X ("M-x").  Search, navigation
-;; and formatting entry points fall back to built-in commands when a package is
-;; missing.
-
-;;; Code:
-
 (require 'seq)
 (eval-when-compile (require 'use-package))
 
@@ -344,19 +335,10 @@ A positive ARG moves the lines down and a negative ARG moves them up."
 (defconst my/internal-buffer-names
   '("*Messages*" "*eldoc*" "*Warnings*" "*Flymake log*"
     "*Flymake diagnostics*" "*Compile-Log*" "*Backtrace*")
-  "Buffers that `Cmd+W' must never close.
-
-These are package caches and logs that are recreated on demand, so closing
-them destroys state without giving the user anything back.  Hidden buffers,
-whose names start with a space, are excluded by `my/closable-buffer-p'.")
+  "Log and state buffers protected from `Cmd+W'.")
 
 (defun my/closable-buffer-p (buffer)
-  "Return non-nil when `Cmd+W' may close BUFFER.
-
-Unlike `my/editor-buffer-p', which mirrors the Centaur Tabs list and only
-accepts file buffers, this accepts tool buffers such as Dired, help and grep.
-`kill-buffer' still asks about modified contents, running processes and
-untitled buffers through `kill-buffer-query-functions'."
+  "Allow `Cmd+W' for editor and tool buffers, subject to kill queries."
   (let ((name (buffer-name buffer)))
     (and (not (minibufferp buffer))
          (not (string-prefix-p " " name))

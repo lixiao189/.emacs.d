@@ -1,17 +1,5 @@
 ;;; init-lsp.el --- LSP Mode client options and language entry points -*- lexical-binding: t; -*-
 
-;;; Commentary:
-
-;; LSP Mode is the language-server client for C, C++, Python, Go and Rust.
-;; `lsp-completion-provider' is `:none', so Corfu consumes the native Capf and
-;; Flymake and xref keep their built-in defaults.
-;;
-;; Servers start only for local source buffers up to two megabytes; a missing
-;; package or server leaves the buffer editable offline, without downloads.
-;; Python server priority is basedpyright, then pyright, then pylsp.
-
-;;; Code:
-
 (eval-when-compile (require 'use-package))
 
 (declare-function lsp-deferred "lsp-mode" ())
@@ -37,8 +25,6 @@
 (declare-function which-key-add-key-based-replacements "which-key"
                   (key-sequence replacement))
 
-;; Forward declarations silence byte-compilation without binding the variables,
-;; so the matching `defcustom's keep the values assigned below.
 (defvar lsp-keymap-prefix)
 (defvar lsp-completion-provider)
 (defvar lsp-diagnostics-provider)

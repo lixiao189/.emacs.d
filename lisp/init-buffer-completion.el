@@ -1,18 +1,5 @@
 ;;; init-buffer-completion.el --- In-buffer completion -*- lexical-binding: t; -*-
 
-;;; Commentary:
-
-;; Corfu renders the popup in an optimized child frame (native Emacs 31
-;; geometry diffing and atomic positioning on GUI, native child frame on TTY)
-;; directly from the standard `completion-at-point-functions' chain.  The popup
-;; follows the VS Code widget: first candidate preselected, TAB/RET accept it,
-;; arrows cycle, Escape closes, and typing never accepts.  LSP buffers query
-;; asynchronously after 10 ms with one character so typing never blocks; other
-;; buffers use 250 ms with two characters.  Cape supplies file, keyword and
-;; buffer words as the local fallback.
-
-;;; Code:
-
 (eval-when-compile
   (require 'cl-lib)
   (require 'use-package))
@@ -72,12 +59,8 @@ size and shared prefixes; large identifier-dense files would stall completion.")
   "Characters scanned on each side of point for windowed dabbrev.")
 
 (defun my/cape-dabbrev--scoped (capf)
-  "Restrict CAPF's candidate scan to a window around point.
-The window is widened to whole words so a symbol straddling the boundary is
-scanned intact.  Only the completion-table query is narrowed, leaving field
-bounds and metadata untouched.  The restriction must be labeled because
-`dabbrev--try-find' calls `widen' internally, so `save-restriction' would not
-bound the scan."
+  "Limit CAPF scans to whole words near point, leaving metadata untouched.
+The label prevents internal `widen' calls in dabbrev from removing the limit."
   (let ((table (nth 2 capf)))
     (setf (nth 2 capf)
           (lambda (string pred action)
@@ -107,13 +90,8 @@ scans the whole buffer."
         capf))))
 
 (defun my/lsp-completion-trigger-at-point-p ()
-  "Non-nil when a server completion trigger character ends at point.
-Unlike LSP Mode's own check, which scans two characters back from the symbol
-start, this inspects only the text immediately before point.  That keeps the
-real member-access triggers (dot, bracket, arrow, scope operator, quotes) but
-refuses to read a closing delimiter as one: once a string literal's closing
-quote is followed by a paren, the old scan skipped the paren and found the
-quote, popping up an empty-prefix keyword list."
+  "Check for a trigger immediately before point.
+LSP Mode's wider scan can mistake the quote before a closing paren for one."
   (when (fboundp 'lsp-completion--looking-back-trigger-characterp)
     (when-let* ((capability (and (fboundp 'lsp--capability-for-method)
                                  (lsp--capability-for-method
@@ -122,78 +100,57 @@ quote, popping up an empty-prefix keyword list."
                            capability)))
       (lsp-completion--looking-back-trigger-characterp triggers))))
 
+(defun my/lsp-deliver-completion (beg key resp)
+  "Refresh Corfu for the response RESP to request KEY starting at BEG."
+  (when (and (eq (window-buffer) (current-buffer))
+             (bound-and-true-p corfu-mode)
+             (bound-and-true-p lsp-completion-mode)
+             (>= (point) beg)
+             ;; Only complete lists can be filtered after further typing.
+             (or (and (= (car key) (buffer-chars-modified-tick))
+                      (= (cdr key) (point)))
+                 (not (and (fboundp 'lsp-completion-list?)
+                           (lsp-completion-list? resp)
+                           (lsp:completion-list-is-incomplete resp)))))
+    (setq my/lsp-async-completion-ready (cons beg (or resp :empty)))
+    (cond
+     ((bound-and-true-p completion-in-region-mode)
+      (setq corfu--input nil)
+      (corfu--exhibit))
+     ((fboundp 'corfu-auto--complete-deferred)
+      (corfu-auto--complete-deferred)))))
+
 (defun my/lsp-async-request-completion (beg method params)
-  "Send an asynchronous completion request for BEG without blocking input.
-When the server replies, store the result and refresh Corfu if the buffer
-context is still valid."
-  (let* ((buf (current-buffer))
-         (tick (buffer-chars-modified-tick))
-         (pt (point))
-         (key (cons tick pt)))
-    (unless (equal my/lsp-async-completion-inflight key)
-      (setq my/lsp-async-completion-inflight key)
-      (lsp-request-async
-       method params
-       (lambda (resp)
-         (when (buffer-live-p buf)
-           (with-current-buffer buf
-             (when (equal my/lsp-async-completion-inflight key)
-               (setq my/lsp-async-completion-inflight nil)
-               (when (and (eq (window-buffer (selected-window)) buf)
-                          (bound-and-true-p corfu-mode)
-                          (bound-and-true-p lsp-completion-mode)
-                          (>= (point) beg)
-                          (<= (point) (line-end-position)))
-                 (let ((cur-tick (buffer-chars-modified-tick))
-                       (cur-pt (point))
-                       (incomplete (and (fboundp 'lsp-completion-list?)
-                                        (lsp-completion-list? resp)
-                                        (lsp:completion-list-is-incomplete resp))))
-                   ;; Complete lists stay valid even if the user typed more of
-                   ;; the same prefix while waiting; incomplete lists require
-                   ;; an exact tick/point match.
-                   (when (or (not incomplete)
-                             (and (= cur-tick tick) (= cur-pt pt)))
-                     (setq my/lsp-async-completion-ready (cons beg (or resp :empty)))
-                     (if (bound-and-true-p completion-in-region-mode)
-                         (progn
-                           (setq corfu--input nil)
-                           (corfu--exhibit))
-                       (when (fboundp 'corfu-auto--complete-deferred)
-                         (corfu-auto--complete-deferred))))))))))
-       :mode 'detached
-       :cancel-token 'my/lsp-async-completion
-       :error-handler (lambda (_err)
-                        (when (buffer-live-p buf)
-                          (with-current-buffer buf
-                            (when (equal my/lsp-async-completion-inflight key)
-                              (setq my/lsp-async-completion-inflight nil)))))
-       :cancel-handler (lambda ()
-                         (when (buffer-live-p buf)
-                           (with-current-buffer buf
-                             (when (equal my/lsp-async-completion-inflight key)
-                               (setq my/lsp-async-completion-inflight nil)))))))))
+  "Request METHOD with PARAMS once per pending edit and position at BEG."
+  (let ((tick (buffer-chars-modified-tick))
+        (pt (point)))
+    (unless (and (eql tick (car my/lsp-async-completion-inflight))
+                 (eql pt (cdr my/lsp-async-completion-inflight)))
+      ;; A retry at the same position has a distinct key by identity.
+      (let* ((key (cons tick pt))
+             (buf (current-buffer))
+             (clear (lambda (&optional _err)
+                      (when (buffer-live-p buf)
+                        (with-current-buffer buf
+                          (when (eq my/lsp-async-completion-inflight key)
+                            (setq my/lsp-async-completion-inflight nil)
+                            t))))))
+        (setq my/lsp-async-completion-inflight key)
+        (lsp-request-async
+         method params
+         (lambda (resp)
+           (when (funcall clear)
+             (with-current-buffer buf
+               (my/lsp-deliver-completion beg key resp))))
+         :mode 'detached
+         :cancel-token 'my/lsp-async-completion
+         :error-handler clear
+         :cancel-handler clear)))))
 
 (defun my/lsp-corfu-capf ()
-  "Return the native LSP Capf for Corfu with non-blocking async requests.
-Automatic (`non-essential') cache misses dispatch `lsp-request-async' and return
-immediately instead of waiting inside `post-command-hook'.  While a popup is
-already open on an incomplete list, the previous candidates are filtered
-locally until the fresh reply arrives.
-
-LSP Mode reports an empty-prefix Capf as trigger-initiated by scanning two
-characters back from the symbol start.  A call that ends in a string literal
-whose closing quote is followed by a paren is therefore mistaken for the quote
-trigger and pops up the keyword list.  The flag is kept only when a trigger
-character really ends at point; otherwise it is dropped and the true (zero)
-prefix length gates the popup.  The flag only matters for an empty prefix,
-since a non-empty prefix already clears `corfu-auto-prefix'.
-
-The result stays exclusive: a non-exclusive Capf makes
-`completion--capf-wrapper' probe the table on every data lookup, which
-re-queries the server and invalidates the markers used by LSP Mode's
-`:exit-function'.  Where the server declines the position, the Capf returns
-nil and the Cape fallbacks take over."
+  "Keep the LSP Capf exclusive and handle automatic cache misses asynchronously.
+Filter existing candidates while waiting for an updated list.  Return nil
+when LSP declines the position so Cape can take over."
   (pcase (lsp-completion-at-point)
     (`(,beg ,end ,table . ,properties)
      (let ((properties
@@ -292,7 +249,6 @@ nil and the Cape fallbacks take over."
   (corfu-auto-prefix 2)
   ;; Ordinary Corfu buffers trigger only from the delayed auto path.
   (corfu-auto-trigger "")
-  ;; VS Code preselects the first candidate, including a unique match.
   (corfu-preselect 'first)
   (corfu-preview-current nil)
   (corfu-on-exact-match 'show)
@@ -303,8 +259,6 @@ nil and the Cape fallbacks take over."
   (corfu-max-width 80)
   (corfu-cycle t)
   (corfu-scroll-margin 4)
-  ;; TAB indents, like VS Code; when the popup is already open, the
-  ;; `corfu-map' binding accepts the selected candidate instead.
   (tab-always-indent t)
   :bind (:map corfu-map
               ("TAB" . corfu-insert)

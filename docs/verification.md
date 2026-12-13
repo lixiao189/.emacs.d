@@ -1,15 +1,6 @@
 # 修改后的验证
 
-用目标版本的 `emacs`。从仓库根目录运行。
-
-## 验证分类
-
-验证分两类，执行方式不同：
-
-- **自动门禁**：在无 tty 的 `emacs --batch` 会话中运行，agent 可直接执行，必须全部通过（括号检查无输出、quickstart 刷新与字节编译无错误、空包验收退出码为 0、ERT 全绿）。
-- **需人工执行**：依赖真实终端、图形 frame 或实际按键注入，agent 环境（无 tty）无法自动化。批处理里 `emacs -nw` 会报错或挂起，`script` 包装同样会挂，不要用这类手段绕过；直接按“需人工执行”清单交给人工逐项确认。
-
-先跑完全部自动门禁；涉及启动、终端、语言或保存链路的改动，再按需人工项复测。
+在仓库根目录用 Emacs 31.1 运行全部自动门禁。涉及启动、终端、语言或保存链路时，再由人工复测相关场景。无 tty 的 agent 只运行批处理，禁止用 `emacs -nw` 或 `script` 模拟交互。
 
 ## 自动门禁（`emacs --batch`，无 tty）
 
@@ -94,34 +85,21 @@ cp -R lisp "$empty_dir/"
 使用目标 Emacs、仓库的 ELPA 包与 Python 3。从仓库根目录运行以下命令。`tests/lsp-corfu-test.el` 里的真实 C++ 用例需要可用的 `clangd` 和 C、C++ Tree-sitter 语法库。
 
 ```sh
-emacs -Q --batch -l tests/lsp-corfu-test.el -f ert-run-tests-batch-and-exit
-emacs -Q --batch -l tests/completion-fallback-test.el -f ert-run-tests-batch-and-exit
-emacs -Q --batch -l tests/gc-idle-test.el -f ert-run-tests-batch-and-exit
-emacs -Q --batch -l tests/cmd-w-test.el -f ert-run-tests-batch-and-exit
-emacs -Q --batch -l tests/diff-hl-test.el -f ert-run-tests-batch-and-exit
-emacs -Q --batch -l tests/workspace-symbol-test.el -f ert-run-tests-batch-and-exit
-emacs -Q --batch -l tests/vertico-directory-test.el -f ert-run-tests-batch-and-exit
-emacs -Q --batch -l tests/consult-filter-test.el -f ert-run-tests-batch-and-exit
-emacs -Q --batch -l tests/markdown-test.el -f ert-run-tests-batch-and-exit
+(
+  set -e
+  for suite in tests/*-test.el; do
+    emacs -Q --batch -l "$suite" -f ert-run-tests-batch-and-exit
+  done
+)
 ```
 
 LSP 测试进程不会加载 `early-init.el`，因此在加载包之前自行设置 `LSP_USE_PLISTS`，与 lsp 包的编译方式保持一致。若该用例报告 plist 相关的失败，先按[语言支持](languages-and-setup.md#多语言支持)中的步骤重装 lsp 包，而不是放宽断言。
 
 `emacs -Q --batch` 不加载 `early-init.el`，其原生编译产物写入 `~/.emacs.d/eln-cache/`；常规会话经 `startup-redirect-eln-cache` 写入 `var/eln-cache/`。两处并存是正常现象，不是缓存损坏：怀疑缓存问题时删除这两个目录和 `var/package-quickstart.el`，再用 `M-x my/update-package-quickstart` 重建。
 
-`cmd-w-test` 核对 `Cmd+W` 的分层行为：一个 tab 只剩一个分屏时关闭该 tab 并保留缓冲区，tab 内有多个分屏时只关分屏，Dired 在唯一窗口中被 kill、在 tab 中随 tab 关闭而保留，以及 `*Messages*`、`*eldoc*` 这类日志缓冲区永不被关闭。批处理下用 `tab-bar-mode` 与 frame 参数 `tab-bar-lines` 模拟多 tab。
-
-`diff-hl-test` 核对慢差异进程返回前可继续处理另一缓冲区的编辑、两个文件的标记分别落在正确行，以及取消进程后排队的刷新继续执行。
-
-`vertico-directory-test` 核对 minibuffer 的删除键：`DEL` 是 `vertico-directory-delete-char`（单字符，仅在 file 类别且光标紧跟 `/` 时回退一级目录），`M-DEL` 是 `vertico-directory-delete-word`。旧的 `DEL` 绑定为 `vertico-directory-delete-word` 且不检查类别，单字的命令输入（如 `M-x vterm`）按一次退格会清空全部内容。批处理无法启动真实 minibuffer，用例在临时缓冲区中桩替 `minibuffer-prompt-end` 与 `vertico--metadata-get`。
-
-`consult-filter-test` 核对 `C-x b` 的可见性：`my/internal-buffer-names` 中每个名称都有对应的 `consult-buffer-filter` 正则，日志与包状态缓冲区（`*Messages*`、`*Warnings*`、`*dashboard*`、`*lsp-*`、`*apheleia-*` 等）既不出现在默认候选里、又能从 hidden-buffer 源取回，而 `*scratch*`、文件缓冲区、`*Help*`、`*grep*` 与 Vterm 仍然列出。
-
-`gc-idle-test` 核对自适应空闲回收：延迟等于因子乘上次实测耗时并受上下界夹取、`my/collect-garbage` 记录耗时且在 minibuffer 活跃时既不回收也不覆盖测量值、回调重排同一个计时器对象并保留在 `timer-idle-list`、从回调重排时等待下一段空闲（`timer--triggered` 为 `t`，不等待则空闲时会反复全量回收）、非空闲时重排立即生效、重复 `my/arm-gc-idle-timer` 不会报错且能复活已触发或已取消的计时器（`my/reload-init` 依赖这一点），以及没有 `post-command-hook` 条目。批处理会话从不空闲（`current-idle-time` 返回 `nil`），因此用例直接调用回调并用 `timer-event-handler` 的方式驱动计时器，不等待真实空闲。
+每个测试文件在独立进程中运行，所有用例都须通过。覆盖 LSP 与本地补全、空闲 GC、窗口关闭、Diff-hl、工作区符号、目录退格、缓冲区过滤和 Markdown。
 
 ## 需人工执行（交互式，agent 无法自动化）
-
-以下门禁依赖真实终端、图形 frame 或实际按键注入。agent 无 tty，批处理里 `emacs -nw` 会报错或挂起，`script` 包装同样会挂；不要尝试绕过，按清单交给人工逐项确认。
 
 ### 带包启动实测
 

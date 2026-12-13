@@ -2,9 +2,6 @@
 
 (eval-when-compile (require 'use-package))
 
-;; The language-server client, completion provider and Flymake wiring live in
-;; `init-lsp'; Markdown editing and preview live in `init-markdown'; this module
-;; keeps the editing, formatting and build entry points.
 (require 'init-lsp)
 (require 'init-markdown)
 

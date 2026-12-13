@@ -12,20 +12,13 @@
 (defvar my/internal-buffer-names) ; Defined in init-editor, also used by `Cmd+W'.
 
 (defun my/consult-internal-buffer-regexps ()
-  "Return regexps for buffers hidden from `consult-buffer'.
-
-These are logs, caches, and package state that Emacs or the owning package
-recreates on demand, so they only add noise to `C-x b'.  They remain
-reachable through the hidden-buffer source after `< SPC' and through
-`C-x C-b', and `Cmd+W' still refuses to close the ones listed in
-`my/internal-buffer-names'."
+  "Hide logs and package state from the default Consult buffer list."
   (append
    ;; Logs and caches that `Cmd+W' must not close either.
    (mapcar (lambda (name) (concat "\\`" (regexp-quote name) "\\'"))
            (bound-and-true-p my/internal-buffer-names))
    ;; Package state that is recreated on demand.
    '("\\`\\*dashboard\\*\\'"
-     "\\`\\*lsp-log: [^*]+\\*\\'"
      "\\`\\*lsp-[^*]+\\*\\'"
      "\\`\\*rust-analyzer [^*]+\\*\\'"
      "\\`\\*apheleia-[^*]+\\*\\'"

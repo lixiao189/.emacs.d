@@ -14,14 +14,6 @@
 (defvar my--minibuffer-gc-thresholds nil)
 (defvar my--deferred-editor-services-enabled nil)
 
-;; Adaptive idle collection (the Garbage Collector Magic Hack idea): wait a
-;; multiple of the last measured collection, so a cheap one stays frequent and
-;; an expensive one is not repeated too often.  A collection cannot be
-;; interrupted, so its pause is exactly the measured time, which is what makes
-;; that measurement usable as the next delay.  The factor is therefore the
-;; inverse of the idle CPU budget, and the lower bound keeps cheap collections
-;; no more frequent than the fixed delay this replaced.
-
 (defcustom my/gc-idle-delay-factor 100
   "Multiple of the last collection time to wait before the next idle one."
   :type 'number
@@ -64,15 +56,8 @@
   (my/arm-gc-idle-timer t))
 
 (defun my/arm-gc-idle-timer (&optional from-idle)
-  "Arm idle garbage collection, reusing `my--gc-idle-timer' when it exists.
-FROM-IDLE is non-nil when re-arming from the idle callback itself, which then
-waits for the next idle period: with DONT-WAIT non-nil a timer fires right away
-when Emacs has already been idle longer than the delay, so re-arming from the
-callback would collect in a loop while the session stays idle.
-
-A timer that already fired or was cancelled is re-armed, so reloading the
-configuration cannot stop idle collection; an armed one is left alone because
-`timer-activate-when-idle' signals on a timer still in `timer-idle-list'."
+  "Reuse the idle GC timer unless already armed.
+FROM-IDLE waits for the next idle period to avoid collecting in a loop."
   (cond
    ((not (timerp my--gc-idle-timer))
     (setq my--gc-idle-timer
@@ -98,18 +83,13 @@ configuration cannot stop idle collection; an armed one is left alone because
   (setq gc-cons-threshold (* 96 1024 1024)
         gc-cons-percentage 0.1)
   (add-function :after after-focus-change-function #'my/collect-garbage-on-focus-loss)
-  ;; `run-with-idle-timer' only repeats once per idle period, so the callback
-  ;; reschedules the same one-shot timer instead.
   (my/arm-gc-idle-timer)
   (add-hook 'minibuffer-setup-hook #'my/raise-minibuffer-gc-threshold)
   (add-hook 'minibuffer-exit-hook #'my/restore-minibuffer-gc-threshold))
 
 (add-hook 'after-init-hook #'my/setup-startup-gc 90)
 
-;; `ns-pop-up-frames' defaults to `fresh', which only reuses an existing frame
-;; when a window visibly shows `*scratch*'.  Dashboard takes the only window at
-;; startup, so every Finder request used to open a new frame; nil makes
-;; `ns-find-file' run plain `find-file' in the selected window.
+;; Reuse the Dashboard frame for Finder requests.
 (when (eq system-type 'darwin)
   (setq ns-command-modifier 'super
         ns-alternate-modifier 'meta
@@ -182,9 +162,7 @@ configuration cannot stop idle collection; an armed one is left alone because
   (setq use-package-always-ensure (and (getenv "EMACS_BOOTSTRAP") t)
         use-package-always-defer t))
 
-;; Regular startup activates installed packages via `package-activate-all'
-;; (preloaded in Emacs 31), avoiding the cost of loading `package.el' and its
-;; network stack unless bootstrapping packages.
+;; Emacs 31 preloads `package-activate-all'; keep package.el off the startup path.
 (if use-package-always-ensure
     (progn
       (require 'package)

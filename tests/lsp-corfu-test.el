@@ -744,5 +744,26 @@ candidate request reaches the server."
      (lambda () (null (flymake-diagnostics (point-min) (point-max)))) 20
      "clangd diagnostics did not clear after the fix")))
 
+(ert-deftest my/lsp-completion-retry-ignores-stale-callbacks ()
+  (with-temp-buffer
+    (let (requests delivered)
+      (cl-letf (((symbol-function 'lsp-request-async)
+                 (lambda (_method _params callback &rest options)
+                   (push (cons callback options) requests)))
+                ((symbol-function 'my/lsp-deliver-completion)
+                 (lambda (_beg _key resp) (push resp delivered))))
+        (dotimes (_ 2) (my/lsp-async-request-completion 1 "test" nil))
+        (should (= (length requests) 1))
+        (pcase-let ((`(,reply . ,options) (car requests)))
+          (funcall (plist-get options :cancel-handler))
+          (should-not my/lsp-async-completion-inflight)
+          (my/lsp-async-request-completion 1 "test" nil)
+          (funcall (plist-get options :error-handler) 'late)
+          (funcall reply 'old)
+          (should my/lsp-async-completion-inflight)
+          (funcall (caar requests) 'new)
+          (should (equal delivered '(new)))
+          (should-not my/lsp-async-completion-inflight))))))
+
 (provide 'lsp-corfu-test)
 ;;; lsp-corfu-test.el ends here
