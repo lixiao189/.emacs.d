@@ -83,9 +83,9 @@
 
 (defun my/lsp-configure-clients ()
   "Configure the language-server clients for the supported languages."
-  ;; C/C++: keep the project's clangd flags; bundle overloads for cleaner completion.
+  ;; Keep template placeholders in snippets for overloaded functions.
   (setq lsp-clients-clangd-args
-        '("--background-index" "--clang-tidy" "--completion-style=bundled"
+        '("--background-index" "--clang-tidy" "--completion-style=detailed"
           "--header-insertion=iwyu" "--pch-storage=memory"))
   ;; Python: basedpyright/pyright (lsp-pyright) before pylsp (bundled); the
   ;; bundled `ty-ls' client stays disabled so a stray `ty' is never selected.

@@ -694,7 +694,28 @@ candidate request reaches the server."
       (should capf)
       (should-not (plist-get (nthcdr 3 capf) :company-prefix-length)))))
 
-;;; Real clangd: RET and Flymake
+;;; Real clangd: snippets, RET and Flymake
+
+(ert-deftest my/lsp-corfu-clangd-make-unique-snippet ()
+  "Accepting make_unique visits the template field before the arguments."
+  (skip-unless (my/lsp-test-clangd-available-p))
+  (my/lsp-test-with-workspace
+      ("#include <memory>\nint main() {\n  auto p = std::make_uniq\n}\n"
+       :server clangd :startup-timeout 30)
+    (my/lsp-test-eob-goto "make_uniq")
+    ;; The unfinished statement produces a diagnostic after the first parse.
+    (flymake-start nil t)
+    (my/lsp-test-wait
+     (lambda () (flymake-diagnostics (point-min) (point-max))) 20
+     "no initial clangd diagnostics")
+    (my/lsp-test-type ?u)
+    (my/lsp-test-wait #'my/lsp-test-popup-p 15 "no make_unique completion")
+    (call-interactively #'corfu-insert)
+    (should (yas-active-snippets))
+    (should (looking-back "std::make_unique<" (line-beginning-position)))
+    (yas-next-field)
+    (should (looking-back ">(" (line-beginning-position)))
+    (should-not (looking-at-p ")"))))
 
 (ert-deftest my/lsp-corfu-cpp-ret-keeps-electric-indentation ()
   "RET between braces keeps c++-mode indentation instead of server formatting."
