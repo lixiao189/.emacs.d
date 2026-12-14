@@ -3,6 +3,7 @@
 (require 'seq)
 (eval-when-compile (require 'use-package))
 
+(declare-function markdown-insert-inline-image "markdown-mode" (text url &optional title))
 (declare-function gfm-mode "markdown-mode" ())
 (declare-function markdown-live-preview-mode "markdown-mode" (&optional arg))
 (declare-function markdown-live-preview-window-eww "markdown-mode" (file))
@@ -373,6 +374,47 @@ With prefix argument FORCE, re-render all formulas."
 
 ;;; Markdown mode setup
 
+(defun my/markdown-clipboard-png ()
+  "Return PNG bytes from the macOS clipboard, or nil."
+  (when-let* ((program (or (executable-find "pngpaste")
+                           (and (file-executable-p "/opt/homebrew/bin/pngpaste")
+                                "/opt/homebrew/bin/pngpaste"))))
+    (with-temp-buffer
+      (set-buffer-multibyte nil)
+      (let ((coding-system-for-read 'binary)
+            (default-directory temporary-file-directory))
+        (when (and (equal 0 (call-process program nil '(t nil) nil "-"))
+                   (string-prefix-p "\211PNG\r\n\032\n" (buffer-string)))
+          (buffer-string))))))
+
+(defun my/markdown-paste-image (&optional allow-text)
+  "Save a clipboard PNG next to the document and insert a Markdown link.
+With ALLOW-TEXT, fall back to normal yank when there is no image."
+  (interactive "*")
+  (barf-if-buffer-read-only)
+  (if-let* ((png (my/markdown-clipboard-png)))
+      (progn
+        (unless (and buffer-file-name (not (file-remote-p buffer-file-name)))
+          (user-error "Save the Markdown document locally before pasting images"))
+        (let* ((dir (file-name-directory buffer-file-name))
+               (prefix (expand-file-name "assets/image-" dir))
+               (coding-system-for-write 'binary))
+          (make-directory (file-name-directory prefix) t)
+          (let ((file (make-temp-file prefix nil ".png" png)))
+            (condition-case err
+                (markdown-insert-inline-image nil (file-relative-name file dir))
+              (error (delete-file file) (signal (car err) (cdr err)))))))
+    (if allow-text
+        (call-interactively #'yank)
+      (user-error "No clipboard image found. Check pngpaste (brew install pngpaste)"))))
+
+(defun my/markdown-paste ()
+  "Paste an image or yank text.  With a prefix, always yank text."
+  (interactive)
+  (if current-prefix-arg
+      (call-interactively #'yank)
+    (my/markdown-paste-image t)))
+
 (defun my/markdown-editing-setup ()
   "Enable reading and editing conveniences for Markdown buffers."
   (visual-line-mode 1)
@@ -385,6 +427,8 @@ With prefix argument FORCE, re-render all formulas."
   :commands (markdown-mode gfm-mode)
   :hook (markdown-mode . my/markdown-editing-setup)
   :bind (:map markdown-mode-map
+              ("s-v" . my/markdown-paste)
+              ("C-c m y" . my/markdown-paste-image)
               ("s-V" . markdown-live-preview-mode)
               ("s-k v" . markdown-live-preview-mode)
               ("C-c m p" . markdown-live-preview-mode)

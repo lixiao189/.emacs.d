@@ -65,6 +65,8 @@ C、C++、Python、Go、Rust、Bash、JSON、YAML 和 TOML 的 Tree-sitter 模�
 
 ### Markdown 编辑与公式渲染
 
+安装 `brew install pngpaste` 后，在本地 Markdown 文件（`gfm-mode` 或 `markdown-mode`）中用 `Ctrl+Cmd+Shift+4` 截图到剪贴板，再按 `Cmd+V`。图片保存在文档同级的 `assets/image-*.png`，光标停在替代文本处。撤销链接会保留图片文件。无图片或缺少工具时照常粘贴文本，`C-y` 可直接粘贴文本。`C-c m y` 只粘贴图片，无图时提示。
+
 - `.md`、`.markdown`、`.mkd`、`.mdx` 优先进入 `gfm-mode`（支持标题分级缩放、原生代码块语法高亮、隐藏链接 URL、LaTeX 数学语法高亮、自动视觉折行与括号配对）；未安装 `markdown-mode` 时自动回退到 `markdown-ts-mode` 或 `text-mode`。
 - **侧边实时渲染预览（`Cmd+Shift+V` / `Cmd+K v` / `C-c m p`）**：通过 `pandoc`（`--from=gfm+tex_math_dollars --to=html5 --math-method=mathjax`，缺省回退 `marked`/`cmark`/`multimarkdown`）导出带暗色/亮色自适应 CSS 和 MathJax 3 的 HTML。Emacs GUI 启用 `XWIDGETS` 时直接在右侧分屏用内置 `xwidget-webkit` 渲染并在保存时自动刷新，终端会话回退到 EWW；`C-c m o` 可在系统默认浏览器打开。
 - **缓冲区内公式渲染（`C-c m l`）**：扫描 `$...$`、`$$...$$`、`\(...\)`、`\[...\]`（自动跳过代码块与行内代码），经 `latex` + `dvisvgm`（或 `dvipng`）按当前主题前景色生成透明 SVG/PNG 并缓存在 `var/markdown-math-cache/` 中。

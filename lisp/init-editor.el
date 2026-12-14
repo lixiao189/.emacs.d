@@ -30,10 +30,6 @@
 (defvar apheleia-mode)
 (defvar apheleia-mode-alist)
 
-(defun my/call-if-available (primary fallback)
-  "Call PRIMARY interactively when it is a command, otherwise FALLBACK."
-  (call-interactively (if (commandp primary) primary fallback)))
-
 ;;; Regions, lines, and indentation
 
 (defun my/copy-region-or-line ()
@@ -275,21 +271,6 @@ A positive ARG moves the lines down and a negative ARG moves them up."
       (call-interactively #'project-find-file)
     (call-interactively #'find-file)))
 
-(defun my/search-buffer ()
-  "Search the current buffer with Consult, or with Isearch."
-  (interactive)
-  (my/call-if-available 'consult-line #'isearch-forward))
-
-(defun my/search-project ()
-  "Search the current project with Consult, or with project.el."
-  (interactive)
-  (my/call-if-available 'consult-ripgrep #'project-find-regexp))
-
-(defun my/jump-to-symbol ()
-  "Jump to a definition in the current buffer."
-  (interactive)
-  (my/call-if-available 'consult-imenu #'imenu))
-
 (defun my/jump-to-workspace-symbol ()
   "Jump to a symbol in the current workspace or project."
   (interactive)
@@ -509,14 +490,14 @@ tab keeps its buffers alive, like closing a split does."
 (keymap-global-set "M-z" #'visual-line-mode)
 
 ;; Search, navigation, and code.
-(keymap-global-set "s-f" #'my/search-buffer)
-(keymap-global-set "s-F" #'my/search-project)
+(keymap-global-set "s-f" #'isearch-forward)
+(keymap-global-set "s-F" #'project-find-regexp)
 (keymap-global-set "M-s-f" #'query-replace)
 (keymap-global-set "s-H" #'project-query-replace-regexp)
 (keymap-global-set "s-g" #'my/find-next-symbol)
 (keymap-global-set "s-G" #'my/find-previous-symbol)
 (keymap-global-set "s-t" #'my/jump-to-workspace-symbol)
-(keymap-global-set "s-O" #'my/jump-to-symbol)
+(keymap-global-set "s-O" #'imenu)
 (keymap-global-set "<f12>" #'xref-find-definitions)
 (keymap-global-set "M-<f12>" #'xref-find-definitions-other-window)
 (keymap-global-set "S-<f12>" #'xref-find-references)

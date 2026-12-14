@@ -174,6 +174,7 @@ LSP 补全缓冲区输入一个字符并停顿 10 ms 后异步查询，服务端
 | `C-c c F`、`C-c t f` | 用 Apheleia 手动格式化当前缓冲区、切换当前缓冲区的保存自动格式化（`apheleia-mode`） |
 | `C-c c o` | C/C++ 头文件与源文件互跳（`ff-find-other-file`） |
 | `C-c c b` / `T` / `l` | `rust-ts-mode` 中运行 Cargo check / test / clippy |
+| `Cmd+V` / `C-c m y` | Markdown 优先粘贴图片、无图时粘贴文本 / 仅粘贴图片（需要 `pngpaste`） |
 | `Cmd+Shift+V`、`C-c m p` | Markdown 侧边实时渲染预览（GUI 使用内置 WebKit + MathJax，TTY 回退 EWW） |
 | `C-c m o` | 在系统默认浏览器中预览渲染后的 Markdown 与公式 |
 | `C-c m l` | 切换 Markdown 缓冲区内 LaTeX 公式内联渲染（`C-u C-c m l` 强制刷新缓存） |

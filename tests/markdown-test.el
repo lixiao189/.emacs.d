@@ -17,6 +17,41 @@
 (require 'init-treesit)
 (require 'init-markdown)
 
+(ert-deftest my/markdown-image-paste ()
+  (let ((dir (make-temp-file "markdown paste " t))
+        (bytes (unibyte-string 137 80 78 71 13 10 26 10 0 255)))
+    (unwind-protect
+        (with-temp-buffer
+          (gfm-mode)
+          (should (eq (key-binding (kbd "s-v")) #'my/markdown-paste))
+          (cl-letf (((symbol-function 'my/markdown-clipboard-png) (lambda () bytes)))
+            (should-error (my/markdown-paste) :type 'user-error)
+            (setq buffer-file-name (expand-file-name "note.md" dir))
+            (my/markdown-paste)
+            (should (looking-at "]("))
+            (goto-char (point-max))
+            (my/markdown-paste-image)
+            (let ((files (directory-files (expand-file-name "assets" dir) t "png$")))
+              (should (= 2 (length files)))
+              (dolist (file files)
+                (should (string-search (concat "![](assets/" (file-name-nondirectory file) ")")
+                                       (buffer-string)))
+                (with-temp-buffer
+                  (set-buffer-multibyte nil)
+                  (insert-file-contents-literally file)
+                  (should (equal bytes (buffer-string))))))))
+      (delete-directory dir t))))
+
+(ert-deftest my/markdown-text-paste ()
+  (with-temp-buffer
+    (gfm-mode)
+    (let ((kill-ring '("ordinary text"))
+          (interprogram-paste-function nil))
+      (cl-letf (((symbol-function 'my/markdown-clipboard-png) #'ignore))
+        (should-error (my/markdown-paste-image) :type 'user-error)
+        (my/markdown-paste)
+        (should (equal "ordinary text" (buffer-string)))))))
+
 (ert-deftest my/markdown-select-mode-prefers-gfm-and-falls-back ()
   "Opening Markdown selects `gfm-mode' when installed and falls back offline."
   (with-temp-buffer
